@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cartelera-shell-v3';
+const CACHE_NAME = 'cartelera-shell-v4';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -23,7 +23,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Nunca cachear llamadas a APIs externas (TMDB / Gemini)
+  // Nunca cachear llamadas a APIs externas (TMDB)
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {

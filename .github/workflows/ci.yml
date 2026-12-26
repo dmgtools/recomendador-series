@@ -28,7 +28,7 @@ jobs:
       - name: Comprobar tipos y compilar
         run: npm run build
 
-      - name: Pruebas unitarias y de prompt injection
+      - name: Pruebas unitarias
         run: npm test
 
       - name: Instalar Chromium para Playwright

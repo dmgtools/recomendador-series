@@ -11,9 +11,13 @@ import type {
   TasteProfile,
   WatchItem,
 } from '../types';
-import { rankWithGemini } from './gemini';
-import { SLOT_LABELS } from './promptSafety';
 import { fetchTmdbCandidates } from './tmdb';
+
+const SLOT_LABELS: Record<RecommendationSlot, string> = {
+  primary: 'Elección directa para hoy',
+  alternative: 'Alternativa o joya menos obvia',
+  wildcard: 'Comodín',
+};
 
 function watchItemToCatalogItem(watch: WatchItem): CatalogItem {
   return {
@@ -192,7 +196,6 @@ export async function getRecommendations(
   library: LibraryState,
   prefs: SelectionPreferences,
   fetchImpl: typeof fetch = fetch,
-  onModelResolved?: (resolvedModel: string) => void,
 ): Promise<RecommendationResult> {
   const excludedIds = new Set<string>([
     ...library.watchedIds,
@@ -276,37 +279,6 @@ export async function getRecommendations(
         notice ??
         'No quedan candidatos con los filtros y plataformas activas. Prueba a cambiar los filtros o restaurar descartes.',
     };
-  }
-
-  if (settings.geminiApiKey.trim()) {
-    try {
-      const geminiPicks = await rankWithGemini(
-        settings.geminiApiKey,
-        settings.geminiModel,
-        profile,
-        preRanked,
-        prefs,
-        fetchImpl,
-        onModelResolved,
-      );
-      return {
-        recommendations: geminiPicks,
-        source,
-        engine: 'gemini',
-        candidateCount: poolForRanking.length,
-        notice,
-      };
-    } catch (error) {
-      const fallbackMsg =
-        error instanceof Error ? error.message : 'Gemini no respondió correctamente.';
-      return {
-        recommendations: rankLocally(preRanked, profile, prefs),
-        source,
-        engine: 'local',
-        candidateCount: poolForRanking.length,
-        notice: `${fallbackMsg} Se ha usado la selección local sobre el catálogo verificado.`,
-      };
-    }
   }
 
   return {

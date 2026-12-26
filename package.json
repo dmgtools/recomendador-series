@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Recomendador personal de cine y series con catálogo real de España (TMDB), motor seguro con Gemini y soporte PWA.",
+  "description": "Recomendador personal de cine y series con catálogo real de España (TMDB), motor local determinista y soporte PWA.",
   "author": "dmgtools",
   "license": "MIT",
   "scripts": {

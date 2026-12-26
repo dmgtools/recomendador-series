@@ -66,13 +66,11 @@ export interface Recommendation {
   slot: RecommendationSlot;
   slotLabel: string;
   reason: string;
-  engine: 'gemini' | 'local';
+  engine: 'local';
 }
 
 export interface ApiSettings {
   tmdbToken: string;
-  geminiApiKey: string;
-  geminiModel: string;
 }
 
 export interface WatchItem {
@@ -106,7 +104,7 @@ export interface LibraryState {
 export interface RecommendationResult {
   recommendations: Recommendation[];
   source: 'tmdb' | 'demo' | 'watchlist';
-  engine: 'gemini' | 'local';
+  engine: 'local';
   notice?: string;
   candidateCount: number;
 }

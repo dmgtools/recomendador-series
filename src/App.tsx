@@ -90,15 +90,6 @@ export default function App() {
           currentSettings,
           currentLibrary,
           currentPrefs,
-          fetch,
-          (resolvedModel) => {
-            setSettings((prev) => {
-              if (prev.geminiModel === resolvedModel) return prev;
-              const updated = { ...prev, geminiModel: resolvedModel };
-              saveSettings(updated);
-              return updated;
-            });
-          },
         );
         setResult(res);
       } catch (err) {
@@ -213,16 +204,14 @@ export default function App() {
 
   function handleClearKeys() {
     clearApiKeys();
-    setSettings({ tmdbToken: '', geminiApiKey: '', geminiModel: settings.geminiModel });
+    setSettings({ tmdbToken: '' });
   }
 
   const primaryPick = result?.recommendations[0];
   const secondaryPicks = result?.recommendations.slice(1) ?? [];
 
   const sourceBadge = settings.tmdbToken.trim()
-    ? settings.geminiApiKey.trim()
-      ? 'TMDB ES + Gemini'
-      : 'TMDB ES + Motor local'
+    ? 'TMDB ES · Motor local'
     : 'Modo demostración';
 
   const navItems: Array<{ id: ActiveTab; label: string; icon: typeof Film; badge?: number }> = [

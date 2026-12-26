@@ -30,7 +30,7 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      - name: Pruebas unitarias y de seguridad LLM
+      - name: Pruebas unitarias
         run: npm test
 
       - name: Compilar aplicación estática
