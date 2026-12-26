@@ -48,10 +48,8 @@ export function RecommendationCard({
   return (
     <article
       aria-label={`${slotLabel}: ${item.title}`}
-      className={`rounded-xl border ${
-        isPrimary
-          ? 'bg-[var(--surface)] border-[var(--accent)]/60 p-5 sm:p-6'
-          : 'bg-[var(--surface)] border-[var(--border)] p-4 sm:p-5'
+      className={`rounded-xl border p-4 sm:p-5 bg-[var(--surface)] ${
+        isPrimary ? 'border-[var(--accent)]/60' : 'border-[var(--border)]'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -81,17 +79,13 @@ export function RecommendationCard({
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-4 sm:gap-5">
-        <Poster lang={lang} item={item} size={isPrimary ? 'large' : 'compact'} />
+      <div className="flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-5">
+        <Poster lang={lang} item={item} />
 
         <div className="min-w-0 flex-1 flex flex-col justify-between gap-3">
           <div className="space-y-2">
             <div>
-              <h2
-                className={`font-editorial font-semibold tracking-tight text-[var(--text)] ${
-                  isPrimary ? 'text-2xl sm:text-3xl leading-tight' : 'text-xl leading-snug'
-                }`}
-              >
+              <h2 className="font-editorial font-semibold tracking-tight text-[var(--text)] text-xl sm:text-2xl leading-snug">
                 {item.title}
                 {item.year > 0 && (
                   <span className="font-sans text-base font-normal text-[var(--muted)] ml-2">

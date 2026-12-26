@@ -258,4 +258,148 @@ test.describe('Cartelera — flujo funcional, filtros, idioma y accesibilidad WC
     await page.getByRole('button', { name: 'Restaurar' }).first().click();
     await expect(page.getByRole('heading', { name: 'Ya vistas (0)' })).toBeVisible();
   });
+
+  test('pósteres TMDB: todas las tarjetas tienen el mismo tamaño 2:3 sin recortar laterales', async ({
+    page,
+  }) => {
+    const mockMovies = [
+      { id: 101, title: 'Película de prueba Uno', release_date: '2021-10-06', poster_path: '/p101.svg' },
+      { id: 102, title: 'Película de prueba Dos', release_date: '2022-11-11', poster_path: '/p102.svg' },
+      { id: 103, title: 'Película de prueba Tres', release_date: '2023-09-18', poster_path: '/p103.svg' },
+    ];
+    const mockTv = [
+      { id: 201, name: 'Serie de prueba Uno', first_air_date: '2020-02-08', poster_path: '/p201.svg' },
+      { id: 202, name: 'Serie de prueba Dos', first_air_date: '2024-03-30', poster_path: '/p202.svg' },
+      { id: 203, name: 'Serie de prueba Tres', first_air_date: '2019-10-18', poster_path: '/p203.svg' },
+    ];
+
+    await page.route('https://api.themoviedb.org/3/**', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith('/discover/movie')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            results: mockMovies.map((m) => ({
+              ...m,
+              genre_ids: [878, 53],
+              vote_average: 8.2,
+              vote_count: 5000,
+              overview:
+                'Sinopsis de prueba extensa para forzar varias líneas en la tarjeta y comprobar que Flexbox no estira la altura del póster ni recorta los bordes.',
+            })),
+          }),
+        });
+        return;
+      }
+      if (url.pathname.endsWith('/discover/tv')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            results: mockTv.map((s) => ({
+              ...s,
+              genre_ids: [80, 18],
+              vote_average: 8.6,
+              vote_count: 4200,
+              overview:
+                'Sinopsis de prueba extensa para validar que todas las tarjetas secundarias mantienen exactamente el mismo tamaño de imagen que la primera tarjeta.',
+            })),
+          }),
+        });
+        return;
+      }
+      if (url.pathname.includes('/movie/') || url.pathname.includes('/tv/')) {
+        const isTv = url.pathname.includes('/tv/');
+        const id = Number(url.pathname.split('/').pop());
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id,
+            runtime: isTv ? undefined : 118,
+            episode_run_time: isTv ? [50] : undefined,
+            number_of_seasons: isTv ? 4 : undefined,
+            'watch/providers': {
+              results: {
+                ES: {
+                  flatrate: [{ provider_id: 8, provider_name: 'Netflix' }],
+                },
+              },
+            },
+          }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true }),
+      });
+    });
+
+    await page.route('https://image.tmdb.org/t/p/**', async (route) => {
+      const code = route.request().url().split('/').pop()?.replace('.svg', '') ?? 'POSTER';
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="342" height="513" viewBox="0 0 342 513">
+        <rect width="342" height="513" fill="#1b263b"/>
+        <rect x="6" y="6" width="330" height="501" fill="none" stroke="#e2a83b" stroke-width="6"/>
+        <text x="171" y="240" text-anchor="middle" fill="#f1efea" font-family="sans-serif" font-size="30" font-weight="700">TITULO COMPLETO</text>
+        <text x="171" y="290" text-anchor="middle" fill="#e2a83b" font-family="sans-serif" font-size="24" font-weight="700">${code.toUpperCase()}</text>
+      </svg>`;
+      await route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg });
+    });
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Ajustes' }).click();
+    await page.getByLabel('TMDB (Read Access Token o API Key)').fill('token-simulado-tmdb');
+    await page.getByRole('button', { name: 'Guardar ajustes' }).click();
+    await page
+      .getByRole('region', { name: 'Barra de búsqueda rápida y estado' })
+      .getByRole('button', { name: 'Relanzar búsqueda' })
+      .click();
+
+    await expect(page.getByRole('article')).toHaveCount(6);
+    const posterImgs = page.locator('article img');
+    await expect(posterImgs).toHaveCount(6);
+
+    const boxes = await posterImgs.evaluateAll((imgs) =>
+      imgs.map((el) => {
+        const rect = el.getBoundingClientRect();
+        const style = window.getComputedStyle(el);
+        return {
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          objectFit: style.objectFit,
+        };
+      }),
+    );
+
+    const first = boxes[0];
+    expect(first.width).toBeGreaterThanOrEqual(140);
+    expect(Math.abs(first.height / first.width - 1.5)).toBeLessThan(0.05);
+    expect(first.objectFit).toBe('contain');
+
+    for (const box of boxes) {
+      expect(Math.abs(box.width - first.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.height - first.height)).toBeLessThanOrEqual(1);
+      expect(box.objectFit).toBe('contain');
+    }
+
+    await assertNoAxeViolations(page, 'Cartelera TMDB con pósteres (oscuro)');
+    await maybeCapture(page, '07-tmdb-posteres-oscuro.png');
+
+    await page.getByRole('button', { name: 'Cambiar a modo claro' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.waitForTimeout(250);
+    await assertNoAxeViolations(page, 'Cartelera TMDB con pósteres (claro)');
+    await maybeCapture(page, '07b-tmdb-posteres-claro.png');
+
+    await page.getByRole('button', { name: 'Cambiar a modo oscuro' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.waitForTimeout(250);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertNoAxeViolations(page, 'Cartelera TMDB con pósteres (móvil)');
+    await maybeCapture(page, '07c-tmdb-posteres-movil.png');
+  });
 });

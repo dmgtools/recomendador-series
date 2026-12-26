@@ -548,8 +548,7 @@ export default function App() {
     setSettings({ tmdbToken: '' });
   }
 
-  const primaryPick = result?.recommendations[0];
-  const secondaryPicks = result?.recommendations.slice(1) ?? [];
+  const recommendations = result?.recommendations ?? [];
 
   const sourceBadge = settings.tmdbToken.trim() ? t.brandSubtitleTmdb : t.brandSubtitleDemo;
   const activeSourceLabel = t.sources[lastSearch.source ?? (settings.tmdbToken.trim() ? 'tmdb' : 'demo')];
@@ -843,23 +842,9 @@ export default function App() {
                 </div>
               )}
 
-              {primaryPick && (
-                <RecommendationCard
-                  lang={lang}
-                  recommendation={primaryPick}
-                  rating={library.ratings[primaryPick.item.id]}
-                  onWatchNow={handleWatchNow}
-                  onMarkWatched={handleMarkWatched}
-                  onDismiss={handleDismiss}
-                  onHateIt={handleHateIt}
-                  onRate={(item, value) => applyRating(item, value, false)}
-                  onFavorite={(item) => applyRating(item, 5, true)}
-                />
-              )}
-
-              {secondaryPicks.length > 0 && (
+              {recommendations.length > 0 && (
                 <div className="grid grid-cols-1 gap-4">
-                  {secondaryPicks.map((rec) => (
+                  {recommendations.map((rec) => (
                     <RecommendationCard
                       key={rec.item.id}
                       lang={lang}
