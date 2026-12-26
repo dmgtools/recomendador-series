@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Cartelera">
+  <rect width="128" height="128" rx="28" fill="#121418" />
+  <rect x="20" y="24" width="88" height="80" rx="12" fill="#1B1F27" stroke="#E2A83B" stroke-width="5" />
+  <rect x="28" y="34" width="10" height="10" rx="2" fill="#E2A83B" />
+  <rect x="28" y="59" width="10" height="10" rx="2" fill="#E2A83B" />
+  <rect x="28" y="84" width="10" height="10" rx="2" fill="#E2A83B" />
+  <rect x="90" y="34" width="10" height="10" rx="2" fill="#E2A83B" />
+  <rect x="90" y="59" width="10" height="10" rx="2" fill="#E2A83B" />
+  <rect x="90" y="84" width="10" height="10" rx="2" fill="#E2A83B" />
+  <path d="M55 46 L80 64 L55 82 Z" fill="#F1EFEA" />
+</svg>

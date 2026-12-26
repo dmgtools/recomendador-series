@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+:root,
+html[data-theme='dark'] {
+  --bg: #121418;
+  --surface: #1b1f27;
+  --surface-2: #242a35;
+  --border: #2f3746;
+  --text: #f1efea;
+  --muted: #a9b2c1;
+  --accent: #e2a83b;
+  --accent-hover: #ecc066;
+  --accent-fg: #121418;
+  --teal: #62b0b0;
+  --teal-bg: #182e31;
+  --danger: #e26d6d;
+  --danger-bg: #321d20;
+  --focus-ring: #f3c463;
+  color-scheme: dark;
+}
+
+html[data-theme='light'] {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-2: #edeae1;
+  --border: #d2d6de;
+  --text: #161a22;
+  --muted: #495365;
+  --accent: #8f5306;
+  --accent-hover: #754304;
+  --accent-fg: #ffffff;
+  --teal: #175c5c;
+  --teal-bg: #e1f0ef;
+  --danger: #9f2424;
+  --danger-bg: #fcebeb;
+  --focus-ring: #8f5306;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-editorial {
+  font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+}
+
+a {
+  color: var(--accent);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0.75rem;
+  z-index: 50;
+  padding: 0.6rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

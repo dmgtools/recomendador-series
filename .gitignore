@@ -1,0 +1,22 @@
+# Personal y local
+privado/
+
+# Dependencias y build
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Tests y cobertura
+coverage/
+playwright-report/
+test-results/
+
+# Logs y sistema
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
