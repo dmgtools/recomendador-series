@@ -1,9 +1,15 @@
-# 🎬 Cartelera
+# <img src="public/icon.svg" alt="" width="48" height="48" align="center"> Cartelera
 
 [![App online](https://img.shields.io/badge/Abrir%20app-GitHub%20Pages-0F766E?style=flat-square&logo=githubpages&logoColor=white)](https://dmgtools.github.io/recomendador-series/)
 [![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-blue?style=flat-square)](./LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://github.com/microsoft/TypeScript)
 [![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)](https://github.com/vitejs/vite)
+
+> ⚠️ **Aviso: úsalo bajo tu propia responsabilidad**
+>
+> Este proyecto se ofrece «tal cual», sin garantías de ningún tipo. Si lo clonas, lo descargas o lo usas, la
+> responsabilidad es solo tuya: en la medida en que lo permita la ley, el autor no responde de los daños, las pérdidas
+> de datos ni otros problemas que pueda causar.
 
 **Cartelera** es un recomendador personal de cine y series pensado para decidir qué ver en España en menos de un minuto, sin perder tiempo recorriendo menús infinitos.
 

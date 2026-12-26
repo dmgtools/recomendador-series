@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Cartelera: tres pósteres en abanico y el del centro, el elegido. A sangre, para que Android lo recorte con su forma -->
+  <defs><linearGradient id="p1f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A303C"/><stop offset="1" stop-color="#0E1014"/></linearGradient><linearGradient id="p1a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6C65B"/><stop offset="1" stop-color="#D08F1E"/></linearGradient></defs>
+  <rect width="256" height="256" fill="url(#p1f)"/>
+  <g transform="translate(128 128) scale(.86) translate(-128 -124)">
+  <rect x="50" y="66" width="82" height="122" rx="12" fill="#62B0B0" transform="rotate(-15 91 188)"/>
+  <rect x="124" y="66" width="82" height="122" rx="12" fill="#E26D6D" transform="rotate(15 165 188)"/>
+  <rect x="78" y="48" width="100" height="148" rx="14" fill="url(#p1a)" stroke="#121418" stroke-width="8"/>
+  <path d="M110 84 L156 112 L110 140 Z" fill="#121418" stroke="#121418" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M100 170 H156" stroke="#121418" stroke-width="11" stroke-linecap="round"/>
+  </g>
+</svg>
