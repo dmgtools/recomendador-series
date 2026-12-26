@@ -1,4 +1,4 @@
-import { Bookmark, Check, Play, Star, X } from 'lucide-react';
+import { Bookmark, Check, CheckCircle2, Play, Star, X } from 'lucide-react';
 import { PLATFORMS } from '../data/platforms';
 import { TRANSLATIONS } from '../i18n/translations';
 import type { CatalogItem, Language, Recommendation } from '../types';
@@ -9,6 +9,7 @@ interface RecommendationCardProps {
   recommendation: Recommendation;
   isSaved: boolean;
   onWatchNow: (item: CatalogItem) => void;
+  onMarkWatched: (item: CatalogItem) => void;
   onSaveLater: (item: CatalogItem) => void;
   onDismiss: (item: CatalogItem) => void;
 }
@@ -18,6 +19,7 @@ export function RecommendationCard({
   recommendation,
   isSaved,
   onWatchNow,
+  onMarkWatched,
   onSaveLater,
   onDismiss,
 }: RecommendationCardProps) {
@@ -119,6 +121,15 @@ export function RecommendationCard({
             >
               <Play className="h-4 w-4" aria-hidden="true" />
               {t.watchNow}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onMarkWatched(item)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--teal)] text-[var(--text)] px-3 py-2 text-sm font-medium cursor-pointer transition-colors"
+            >
+              <CheckCircle2 className="h-4 w-4 text-[var(--teal)]" aria-hidden="true" />
+              {t.markWatched}
             </button>
 
             <button

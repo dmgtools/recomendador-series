@@ -226,6 +226,7 @@ export async function getRecommendations(
   const t = TRANSLATIONS[lang].recommender;
   const excludedIds = new Set<string>([
     ...library.watchedIds,
+    ...library.watched.map((w) => w.id),
     ...library.dismissed.map((d) => d.id),
   ]);
 

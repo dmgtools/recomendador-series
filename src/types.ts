@@ -102,10 +102,19 @@ export interface DismissedEntry {
   dismissedAt: string;
 }
 
+export interface WatchedEntry {
+  id: string;
+  title: string;
+  year: number;
+  mediaType: MediaType;
+  watchedAt: string;
+}
+
 export interface LibraryState {
   watching: WatchItem[];
   savedForLater: CatalogItem[];
   watchedIds: string[];
+  watched: WatchedEntry[];
   dismissed: DismissedEntry[];
 }
 

@@ -103,6 +103,12 @@ test.describe('Cartelera — flujo funcional, filtros, idioma y accesibilidad WC
     await assertNoAxeViolations(page, 'En curso (con datos, oscuro)');
     await maybeCapture(page, '03-en-curso-oscuro.png');
 
+    await page.getByRole('button', { name: 'Cambiar a modo claro' }).click();
+    await page.waitForTimeout(200);
+    await assertNoAxeViolations(page, 'En curso (con datos, claro)');
+    await maybeCapture(page, '03b-en-curso-claro.png');
+    await page.getByRole('button', { name: 'Cambiar a modo oscuro' }).click();
+
     // 6. Vista Mi perfil
     await page.getByRole('button', { name: 'Mi perfil' }).click();
     await expect(page.getByRole('heading', { name: 'Mi perfil de gustos' })).toBeVisible();
@@ -176,5 +182,19 @@ test.describe('Cartelera — flujo funcional, filtros, idioma y accesibilidad WC
 
     await page.getByRole('button', { name: 'Deshacer' }).click();
     await expect(page.locator('article h2').first()).toContainText(firstTitle.split('(')[0].trim());
+
+    // Marcar primera opción como Ya vista, comprobar Deshacer y sección Ya vistas en En curso
+    const watchedTitle = firstTitle.split('(')[0].trim();
+    await page.getByRole('button', { name: 'Ya vista' }).first().click();
+    await expect(page.getByRole('button', { name: 'Deshacer' })).toBeVisible();
+    await expect(page.locator('article h2').first()).not.toContainText(watchedTitle);
+
+    await page.getByRole('button', { name: /^En curso/ }).click();
+    await expect(page.getByRole('heading', { name: 'Ya vistas (1)' })).toBeVisible();
+    await expect(page.getByText(watchedTitle)).toBeVisible();
+
+    // Restaurar desde Ya vistas y comprobar que vuelve a estar disponible
+    await page.getByRole('button', { name: 'Restaurar' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Ya vistas (0)' })).toBeVisible();
   });
 });

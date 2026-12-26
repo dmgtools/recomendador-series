@@ -23,6 +23,7 @@ export const DEFAULT_LIBRARY: LibraryState = {
   watching: [],
   savedForLater: [],
   watchedIds: [],
+  watched: [],
   dismissed: [],
 };
 
@@ -90,6 +91,7 @@ export function loadLibrary(): LibraryState {
     watchedIds: Array.isArray(obj.watchedIds)
       ? obj.watchedIds.filter((id): id is string => typeof id === 'string')
       : [],
+    watched: Array.isArray(obj.watched) ? obj.watched : [],
     dismissed: Array.isArray(obj.dismissed) ? obj.dismissed : [],
   };
 }

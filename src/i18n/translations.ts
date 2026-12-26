@@ -60,6 +60,8 @@ export interface Translations {
   toast: {
     addedWatching: (title: string) => string;
     savedLater: (title: string) => string;
+    markedWatched: (title: string) => string;
+    restoredWatched: (title: string) => string;
     dismissed: (title: string) => string;
     restored: (title: string) => string;
     finished: (title: string) => string;
@@ -89,6 +91,7 @@ export interface Translations {
     movie: string;
     series: string;
     watchNow: string;
+    markWatched: string;
     saveLater: string;
     saved: string;
     dismiss: string;
@@ -120,6 +123,8 @@ export interface Translations {
     savedHeading: (count: number) => string;
     emptySaved: string;
     removeSavedAria: (title: string) => string;
+    watchedHeading: (count: number) => string;
+    emptyWatched: string;
     dismissedHeading: (count: number) => string;
     emptyDismissed: string;
     restore: string;
@@ -256,6 +261,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     toast: {
       addedWatching: (title) => `«${title}» añadida a tu lista En curso.`,
       savedLater: (title) => `«${title}» guardada para otro día.`,
+      markedWatched: (title) => `«${title}» marcada como ya vista.`,
+      restoredWatched: (title) => `«${title}» quitada de Ya vistas.`,
       dismissed: (title) => `«${title}» descartada para siempre.`,
       restored: (title) => `«${title}» restaurada al catálogo.`,
       finished: (title) => `«${title}» marcada como terminada.`,
@@ -298,6 +305,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       movie: 'Película',
       series: 'Serie',
       watchNow: 'Ver ahora',
+      markWatched: 'Ya vista',
       saveLater: 'Para luego',
       saved: 'Guardada',
       dismiss: 'Descartar',
@@ -334,6 +342,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       savedHeading: (count) => `Guardadas para luego (${count})`,
       emptySaved: 'No hay títulos guardados para más tarde.',
       removeSavedAria: (title) => `Eliminar ${title} de guardadas`,
+      watchedHeading: (count) => `Ya vistas (${count})`,
+      emptyWatched:
+        'Todavía no has marcado ningún título como ya visto. Los títulos vistos no volverán a sugerirse.',
       dismissedHeading: (count) => `Descartadas (${count})`,
       emptyDismissed: 'Ningún título descartado todavía. Lo que descartes no volverá a sugerirse.',
       restore: 'Restaurar',
@@ -482,6 +493,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     toast: {
       addedWatching: (title) => `“${title}” added to your Watching list.`,
       savedLater: (title) => `“${title}” saved for later.`,
+      markedWatched: (title) => `“${title}” marked as watched.`,
+      restoredWatched: (title) => `“${title}” removed from Watched.`,
       dismissed: (title) => `“${title}” permanently dismissed.`,
       restored: (title) => `“${title}” restored to the catalog.`,
       finished: (title) => `“${title}” marked as finished.`,
@@ -524,6 +537,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       movie: 'Movie',
       series: 'Series',
       watchNow: 'Watch now',
+      markWatched: 'Watched',
       saveLater: 'Save for later',
       saved: 'Saved',
       dismiss: 'Dismiss',
@@ -560,6 +574,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       savedHeading: (count) => `Saved for later (${count})`,
       emptySaved: 'No titles saved for later.',
       removeSavedAria: (title) => `Remove ${title} from saved`,
+      watchedHeading: (count) => `Watched (${count})`,
+      emptyWatched:
+        'No titles marked as watched yet. Watched titles will not be recommended again.',
       dismissedHeading: (count) => `Dismissed (${count})`,
       emptyDismissed: 'No dismissed titles yet. Dismissed titles will not be recommended again.',
       restore: 'Restore',

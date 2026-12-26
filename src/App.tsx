@@ -50,6 +50,7 @@ type ActiveTab = 'today' | 'library' | 'profile' | 'settings';
 interface ToastState {
   message: string;
   undoDismissId?: string;
+  undoWatchedId?: string;
 }
 
 const INITIAL_PREFS: SelectionPreferences = {
@@ -244,6 +245,49 @@ export default function App() {
         : [item, ...prev.savedForLater],
     }));
     setToast({ message: t.toast.savedLater(item.title) });
+  }
+
+  function handleMarkWatched(item: CatalogItem) {
+    const nextLibrary: LibraryState = {
+      ...library,
+      watching: library.watching.filter((w) => w.id !== item.id),
+      savedForLater: library.savedForLater.filter((s) => s.id !== item.id),
+      watchedIds: library.watchedIds.includes(item.id)
+        ? library.watchedIds
+        : [...library.watchedIds, item.id],
+      watched: [
+        {
+          id: item.id,
+          title: item.title,
+          year: item.year,
+          mediaType: item.mediaType,
+          watchedAt: new Date().toISOString(),
+        },
+        ...library.watched.filter((w) => w.id !== item.id),
+      ],
+    };
+    setLibrary(nextLibrary);
+    saveLibrary(nextLibrary);
+    setToast({
+      message: t.toast.markedWatched(item.title),
+      undoWatchedId: item.id,
+    });
+    void runSelection(profile, settings, nextLibrary, prefs, lang);
+  }
+
+  function handleRestoreWatched(id: string) {
+    const restored = library.watched.find((w) => w.id === id);
+    const nextLibrary: LibraryState = {
+      ...library,
+      watchedIds: library.watchedIds.filter((wid) => wid !== id),
+      watched: library.watched.filter((w) => w.id !== id),
+    };
+    setLibrary(nextLibrary);
+    saveLibrary(nextLibrary);
+    setToast(restored ? { message: t.toast.restoredWatched(restored.title) } : null);
+    if (activeTab === 'today') {
+      void runSelection(profile, settings, nextLibrary, prefs, lang);
+    }
   }
 
   function handleDismiss(item: CatalogItem) {
@@ -457,6 +501,16 @@ export default function App() {
                   {t.toast.undo}
                 </button>
               )}
+              {toast.undoWatchedId && (
+                <button
+                  type="button"
+                  onClick={() => handleRestoreWatched(toast.undoWatchedId!)}
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[var(--text)] cursor-pointer"
+                >
+                  <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t.toast.undo}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setToast(null)}
@@ -571,6 +625,7 @@ export default function App() {
                   recommendation={primaryPick}
                   isSaved={savedIds.has(primaryPick.item.id)}
                   onWatchNow={handleWatchNow}
+                  onMarkWatched={handleMarkWatched}
                   onSaveLater={handleSaveLater}
                   onDismiss={handleDismiss}
                 />
@@ -585,6 +640,7 @@ export default function App() {
                       recommendation={rec}
                       isSaved={savedIds.has(rec.item.id)}
                       onWatchNow={handleWatchNow}
+                      onMarkWatched={handleMarkWatched}
                       onSaveLater={handleSaveLater}
                       onDismiss={handleDismiss}
                     />
@@ -623,9 +679,21 @@ export default function App() {
                 watchedIds: prev.watchedIds.includes(id)
                   ? prev.watchedIds
                   : [...prev.watchedIds, id],
+                watched: target
+                  ? [
+                      {
+                        id: target.id,
+                        title: target.title,
+                        year: target.year,
+                        mediaType: target.mediaType,
+                        watchedAt: new Date().toISOString(),
+                      },
+                      ...prev.watched.filter((w) => w.id !== id),
+                    ]
+                  : prev.watched,
               }));
               if (target) {
-                setToast({ message: t.toast.finished(target.title) });
+                setToast({ message: t.toast.finished(target.title), undoWatchedId: id });
               }
             }}
             onRemoveWatching={(id) =>
@@ -641,6 +709,7 @@ export default function App() {
                 savedForLater: prev.savedForLater.filter((s) => s.id !== id),
               }))
             }
+            onRestoreWatched={handleRestoreWatched}
             onRestoreDismissed={handleRestoreDismissed}
           />
         )}

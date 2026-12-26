@@ -80,8 +80,8 @@ describe('recommender — motor local determinista, filtros e idioma', () => {
     expect(result.notice).toContain('Demo mode');
   });
 
-  it('excluye títulos descartados y ya vistos', async () => {
-    const first = rankLocally(DEMO_CATALOG, DEFAULT_PROFILE, PREFS)[0];
+  it('excluye títulos descartados y marcados como ya vistos', async () => {
+    const [first, second] = rankLocally(DEMO_CATALOG, DEFAULT_PROFILE, PREFS);
     const library: LibraryState = {
       ...DEFAULT_LIBRARY,
       dismissed: [
@@ -92,10 +92,20 @@ describe('recommender — motor local determinista, filtros e idioma', () => {
           dismissedAt: new Date().toISOString(),
         },
       ],
+      watched: [
+        {
+          id: second.item.id,
+          title: second.item.title,
+          year: second.item.year,
+          mediaType: second.item.mediaType,
+          watchedAt: new Date().toISOString(),
+        },
+      ],
     };
 
     const result = await getRecommendations(DEFAULT_PROFILE, DEFAULT_SETTINGS, library, PREFS);
     expect(result.recommendations.some((r) => r.item.id === first.item.id)).toBe(false);
+    expect(result.recommendations.some((r) => r.item.id === second.item.id)).toBe(false);
   });
 
   it('usa la lista «En curso» cuando el modo es retomar a medias', async () => {
