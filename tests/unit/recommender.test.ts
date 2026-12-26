@@ -5,19 +5,25 @@ import { getRecommendations, rankLocally } from '../../src/services/recommender'
 import {
   DEFAULT_LIBRARY,
   DEFAULT_SETTINGS,
+  loadLanguage,
   loadSettings,
+  loadTheme,
+  saveLanguage,
   saveSettings,
+  saveTheme,
 } from '../../src/services/storage';
 import type { LibraryState, SelectionPreferences } from '../../src/types';
 
 const PREFS: SelectionPreferences = {
+  mediaFilter: 'all',
+  resultCount: 3,
   timeBudget: 'medium',
   energy: 'hooked',
   mode: 'new',
   moodNote: '',
 };
 
-describe('recommender — motor local determinista', () => {
+describe('recommender — motor local determinista, filtros e idioma', () => {
   it('devuelve hasta 3 recomendaciones distintas en modo demostración sin claves', async () => {
     const result = await getRecommendations(DEFAULT_PROFILE, DEFAULT_SETTINGS, DEFAULT_LIBRARY, PREFS);
 
@@ -26,6 +32,52 @@ describe('recommender — motor local determinista', () => {
     expect(result.recommendations).toHaveLength(3);
     const ids = new Set(result.recommendations.map((r) => r.item.id));
     expect(ids.size).toBe(3);
+  });
+
+  it('permite filtrar solo películas, solo series o ambos y ampliar hasta 10 o 20 resultados', async () => {
+    const movies10 = await getRecommendations(DEFAULT_PROFILE, DEFAULT_SETTINGS, DEFAULT_LIBRARY, {
+      ...PREFS,
+      mediaFilter: 'movie',
+      resultCount: 10,
+      timeBudget: 'any',
+    });
+    expect(movies10.recommendations).toHaveLength(10);
+    expect(movies10.recommendations.every((r) => r.item.mediaType === 'movie')).toBe(true);
+    expect(movies10.recommendations[3].slotLabel).toBe('Opción #4');
+
+    const series10 = await getRecommendations(DEFAULT_PROFILE, DEFAULT_SETTINGS, DEFAULT_LIBRARY, {
+      ...PREFS,
+      mediaFilter: 'tv',
+      resultCount: 10,
+      timeBudget: 'any',
+    });
+    expect(series10.recommendations).toHaveLength(10);
+    expect(series10.recommendations.every((r) => r.item.mediaType === 'tv')).toBe(true);
+
+    const all20 = await getRecommendations(DEFAULT_PROFILE, DEFAULT_SETTINGS, DEFAULT_LIBRARY, {
+      ...PREFS,
+      mediaFilter: 'all',
+      resultCount: 20,
+      timeBudget: 'any',
+    });
+    expect(all20.recommendations).toHaveLength(20);
+    expect(all20.recommendations[19].slotLabel).toBe('Opción #20');
+  });
+
+  it('traduce resultados, slots y avisos al inglés cuando lang es en', async () => {
+    const result = await getRecommendations(
+      DEFAULT_PROFILE,
+      DEFAULT_SETTINGS,
+      DEFAULT_LIBRARY,
+      { ...PREFS, resultCount: 6, timeBudget: 'any' },
+      fetch,
+      'en',
+    );
+
+    expect(result.recommendations).toHaveLength(6);
+    expect(result.recommendations[0].slotLabel).toBe('Top pick for tonight');
+    expect(result.recommendations[3].slotLabel).toBe('Pick #4');
+    expect(result.notice).toContain('Demo mode');
   });
 
   it('excluye títulos descartados y ya vistos', async () => {
@@ -99,6 +151,7 @@ describe('recommender — motor local determinista', () => {
     expect(target).toBeDefined();
 
     const picks = rankLocally(DEMO_CATALOG, DEFAULT_PROFILE, {
+      ...PREFS,
       timeBudget: 'any',
       energy: 'dense',
       mode: 'surprise',
@@ -109,13 +162,14 @@ describe('recommender — motor local determinista', () => {
     expect(picks[0].engine).toBe('local');
   });
 
-  it('limpia campos heredados obsoletos al leer o guardar ajustes en localStorage', () => {
+  it('usa dark y español por defecto, y limpia campos heredados en localStorage', () => {
     const store = new Map<string, string>();
     const prevWindow = globalThis.window;
 
     Object.defineProperty(globalThis, 'window', {
       configurable: true,
       value: {
+        matchMedia: () => ({ matches: true }),
         localStorage: {
           getItem: (key: string) => store.get(key) ?? null,
           setItem: (key: string, value: string) => {
@@ -126,6 +180,16 @@ describe('recommender — motor local determinista', () => {
     });
 
     try {
+      // Incluso con prefers-color-scheme: light, el tema por defecto es dark
+      expect(loadTheme()).toBe('dark');
+      saveTheme('light');
+      expect(loadTheme()).toBe('light');
+
+      // Idioma por defecto: español
+      expect(loadLanguage()).toBe('es');
+      saveLanguage('en');
+      expect(loadLanguage()).toBe('en');
+
       store.set(
         'cartelera.settings.v1',
         JSON.stringify({

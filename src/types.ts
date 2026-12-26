@@ -13,14 +13,20 @@ export interface PlatformMeta {
   tmdbProviderId: number | null;
   badgeColor: string;
   note?: string;
+  noteEn?: string;
 }
 
 export type TimeBudget = 'short' | 'medium' | 'any';
 export type EnergyLevel = 'unwind' | 'hooked' | 'dense';
 export type SelectionMode = 'new' | 'resume' | 'surprise';
 export type MediaType = 'movie' | 'tv';
-export type RecommendationSlot = 'primary' | 'alternative' | 'wildcard';
+export type MediaFilter = 'all' | 'movie' | 'tv';
+export type RecommendationSlot = 'primary' | 'alternative' | 'wildcard' | 'extra';
 export type ThemePreference = 'dark' | 'light';
+export type Language = 'es' | 'en';
+
+export const RESULT_COUNT_OPTIONS = [3, 6, 10, 20] as const;
+export type ResultCount = (typeof RESULT_COUNT_OPTIONS)[number];
 
 export interface TasteProfile {
   version: number;
@@ -35,6 +41,8 @@ export interface TasteProfile {
 }
 
 export interface SelectionPreferences {
+  mediaFilter: MediaFilter;
+  resultCount: ResultCount;
   timeBudget: TimeBudget;
   energy: EnergyLevel;
   mode: SelectionMode;
@@ -107,4 +115,16 @@ export interface RecommendationResult {
   engine: 'local';
   notice?: string;
   candidateCount: number;
+}
+
+export interface LastSearchState {
+  status: 'idle' | 'searching' | 'success' | 'empty' | 'error';
+  startedAt: string;
+  finishedAt?: string;
+  mediaFilter: MediaFilter;
+  resultCount: ResultCount;
+  foundCount?: number;
+  candidateCount?: number;
+  source?: 'tmdb' | 'demo' | 'watchlist';
+  errorMessage?: string;
 }

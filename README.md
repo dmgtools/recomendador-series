@@ -21,12 +21,13 @@ Es una aplicación web progresiva (PWA) **100 % estática**, sin servidor propio
 
 | Área | Qué ofrece |
 | --- | --- |
-| **Selector «Cero Pensar»** | Tres ajustes rápidos —**Tiempo disponible** (*Menos de 45 min*, *90 a 120 min*, *Sin límite*), **Energía** (*Desconectar*, *Engancharme*, *Cine denso*) y **Modo** (*Algo nuevo*, *Retomar a medias*, *Sorpréndeme*)— más un campo de matiz opcional para hoy. |
-| **3 opciones jerárquicas** | El motor local determinista propone siempre un máximo de tres fichas claras y variadas: **Elección directa para hoy**, **Alternativa o joya menos obvia** y **Comodín** (*Para retomar hoy* en modo retomar). |
+| **Selector «Cero Pensar»** | Elige **Tipo de contenido** (*Pelis*, *Series* o *Pelis + Series*), **Número de resultados** (*3*, *6*, *10* o *20*), **Tiempo disponible**, **Energía**, **Modo** y un matiz opcional para hoy. |
+| **Barra fija de búsqueda y estado** | Siempre visible en la parte superior sin hacer *scroll* (en cualquier pestaña): muestra un aviso claro durante la búsqueda, el estado y hora de la última consulta y el botón para relanzar en cualquier momento. |
+| **Opciones jerárquicas (de 3 a 20)** | El motor local determinista destaca las tres primeras fichas (**Elección directa para hoy**, **Alternativa o joya menos obvia** y **Comodín**) y numera el resto cuando amplías a 6, 10 o 20 resultados. |
 | **Acciones rápidas con deshacer** | Cada tarjeta permite **Ver ahora** (pasa a *En curso*), **Para luego** (guarda en tu biblioteca) y **Descartar** (oculta el título con botón inmediato **Deshacer** y opción de restaurar después). |
 | **Lista «En curso» y biblioteca** | Añade series o películas a medias manualmente o buscándolas en TMDB, avanza capítulos con **+1 episodio**, márcalas como **Terminada** y gestiona guardadas y descartadas. |
 | **Perfil de gustos en JSON** | Edita tus plataformas de España (Netflix, Amazon Prime Video, Filmin, SkyShowtime, HBO Max y YouTube para seguimiento manual), géneros, títulos de referencia, valores y líneas rojas. Permite **importar y exportar** tu archivo `perfil_gustos.json` en el navegador. |
-| **Modo oscuro y claro** | Conmutador accesible en la cabecera con detección inicial de la preferencia del sistema. |
+| **Modo oscuro por defecto e idioma ES/EN** | Arranca siempre en modo oscuro (con conmutador a modo claro) e incluye selector instantáneo de interfaz en **español** (por defecto) e **inglés**. |
 | **PWA instalable** | Manifiesto web (`public/manifest.webmanifest`) y Service Worker (`public/sw.js`) para instalarla en móvil o escritorio. |
 
 ---
@@ -89,7 +90,7 @@ Para habilitarlo en tu repositorio de GitHub, ve a **Settings → Pages → Buil
 La suite `tests/e2e/accesibilidad.spec.ts` comprueba automáticamente los criterios **WCAG 2.2 AA** (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`) usando [Playwright](https://github.com/microsoft/playwright) y [@axe-core/playwright](https://github.com/dequelabs/axe-core-npm) ([axe-core](https://github.com/dequelabs/axe-core)) sobre:
 
 - Las cuatro vistas (*Hoy*, *En curso*, *Mi perfil* y *Ajustes*).
-- Modo oscuro y modo claro.
+- Modo oscuro (por defecto) y modo claro, y cambio de idioma español/inglés (`ES`/`EN`).
 - Escritorio (`1280×900`) y vista móvil (`390×844`).
 - Estado vacío, estado con datos, estado de error de TMDB (HTTP 401) y navegación por teclado (enlace de salto al contenido y acciones con deshacer).
 

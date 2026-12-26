@@ -1,11 +1,18 @@
 import { DEFAULT_PROFILE, normalizeProfile } from '../data/defaultProfile';
-import type { ApiSettings, LibraryState, TasteProfile, ThemePreference } from '../types';
+import type {
+  ApiSettings,
+  Language,
+  LibraryState,
+  TasteProfile,
+  ThemePreference,
+} from '../types';
 
 const KEYS = {
   profile: 'cartelera.profile.v1',
   settings: 'cartelera.settings.v1',
   library: 'cartelera.library.v1',
   theme: 'cartelera.theme.v1',
+  language: 'cartelera.lang.v1',
 } as const;
 
 export const DEFAULT_SETTINGS: ApiSettings = {
@@ -91,11 +98,13 @@ export function saveLibrary(library: LibraryState): boolean {
   return safeWriteJson(KEYS.library, library);
 }
 
+/**
+ * El modo oscuro es siempre el tema por defecto salvo que el usuario elija modo claro.
+ */
 export function loadTheme(): ThemePreference {
   try {
     const stored = window.localStorage.getItem(KEYS.theme);
     if (stored === 'dark' || stored === 'light') return stored;
-    if (window.matchMedia?.('(prefers-color-scheme: light)').matches) return 'light';
   } catch {
     // ignore
   }
@@ -105,6 +114,27 @@ export function loadTheme(): ThemePreference {
 export function saveTheme(theme: ThemePreference): void {
   try {
     window.localStorage.setItem(KEYS.theme, theme);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * El español es siempre el idioma por defecto salvo que el usuario seleccione inglés.
+ */
+export function loadLanguage(): Language {
+  try {
+    const stored = window.localStorage.getItem(KEYS.language);
+    if (stored === 'es' || stored === 'en') return stored;
+  } catch {
+    // ignore
+  }
+  return 'es';
+}
+
+export function saveLanguage(lang: Language): void {
+  try {
+    window.localStorage.setItem(KEYS.language, lang);
   } catch {
     // ignore
   }

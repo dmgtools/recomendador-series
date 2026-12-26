@@ -1,9 +1,11 @@
 import { Bookmark, Check, Play, Star, X } from 'lucide-react';
 import { PLATFORMS } from '../data/platforms';
-import type { CatalogItem, Recommendation } from '../types';
+import { TRANSLATIONS } from '../i18n/translations';
+import type { CatalogItem, Language, Recommendation } from '../types';
 import { Poster } from './Poster';
 
 interface RecommendationCardProps {
+  lang: Language;
   recommendation: Recommendation;
   isSaved: boolean;
   onWatchNow: (item: CatalogItem) => void;
@@ -12,14 +14,23 @@ interface RecommendationCardProps {
 }
 
 export function RecommendationCard({
+  lang,
   recommendation,
   isSaved,
   onWatchNow,
   onSaveLater,
   onDismiss,
 }: RecommendationCardProps) {
+  const t = TRANSLATIONS[lang].card;
   const { item, slot, slotLabel, reason } = recommendation;
   const isPrimary = slot === 'primary';
+  const isExtra = slot === 'extra';
+
+  const slotBadgeClasses = isPrimary
+    ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+    : isExtra
+      ? 'border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]'
+      : 'bg-[var(--teal-bg)] text-[var(--teal)]';
 
   return (
     <article
@@ -32,11 +43,7 @@ export function RecommendationCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <span
-          className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-semibold ${
-            isPrimary
-              ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
-              : 'bg-[var(--teal-bg)] text-[var(--teal)]'
-          }`}
+          className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-semibold ${slotBadgeClasses}`}
         >
           {slotLabel}
         </span>
@@ -62,7 +69,7 @@ export function RecommendationCard({
       </div>
 
       <div className="flex flex-col sm:flex-row gap-4 sm:gap-5">
-        <Poster item={item} size={isPrimary ? 'large' : 'compact'} />
+        <Poster lang={lang} item={item} size={isPrimary ? 'large' : 'compact'} />
 
         <div className="min-w-0 flex-1 flex flex-col justify-between gap-3">
           <div className="space-y-2">
@@ -81,7 +88,7 @@ export function RecommendationCard({
               </h2>
 
               <p className="mt-1 text-sm text-[var(--muted)] flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>{item.mediaType === 'tv' ? 'Serie' : 'Película'}</span>
+                <span>{item.mediaType === 'tv' ? t.series : t.movie}</span>
                 <span>{item.runtimeLabel}</span>
                 {item.voteAverage > 0 && (
                   <span className="inline-flex items-center gap-1 font-medium text-[var(--text)]">
@@ -111,7 +118,7 @@ export function RecommendationCard({
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] px-3.5 py-2 text-sm font-semibold cursor-pointer transition-colors"
             >
               <Play className="h-4 w-4" aria-hidden="true" />
-              Ver ahora
+              {t.watchNow}
             </button>
 
             <button
@@ -123,12 +130,12 @@ export function RecommendationCard({
               {isSaved ? (
                 <>
                   <Check className="h-4 w-4 text-[var(--teal)]" aria-hidden="true" />
-                  Guardada
+                  {t.saved}
                 </>
               ) : (
                 <>
                   <Bookmark className="h-4 w-4" aria-hidden="true" />
-                  Para luego
+                  {t.saveLater}
                 </>
               )}
             </button>
@@ -139,7 +146,7 @@ export function RecommendationCard({
               className="inline-flex items-center gap-1.5 rounded-lg border border-transparent hover:border-[var(--danger)]/50 hover:bg-[var(--danger-bg)] text-[var(--muted)] hover:text-[var(--danger)] px-3 py-2 text-sm font-medium cursor-pointer transition-colors"
             >
               <X className="h-4 w-4" aria-hidden="true" />
-              Descartar
+              {t.dismiss}
             </button>
           </div>
         </div>

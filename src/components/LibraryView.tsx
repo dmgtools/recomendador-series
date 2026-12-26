@@ -1,10 +1,19 @@
 import { Bookmark, CheckCircle2, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { PLATFORM_LIST, PLATFORMS } from '../data/platforms';
+import { TRANSLATIONS } from '../i18n/translations';
 import { searchTmdbTitles, type TmdbSearchResult } from '../services/tmdb';
-import type { CatalogItem, LibraryState, MediaType, PlatformId, WatchItem } from '../types';
+import type {
+  CatalogItem,
+  Language,
+  LibraryState,
+  MediaType,
+  PlatformId,
+  WatchItem,
+} from '../types';
 
 interface LibraryViewProps {
+  lang: Language;
   library: LibraryState;
   tmdbToken: string;
   onAddWatching: (item: WatchItem) => void;
@@ -17,6 +26,7 @@ interface LibraryViewProps {
 }
 
 export function LibraryView({
+  lang,
   library,
   tmdbToken,
   onAddWatching,
@@ -27,10 +37,13 @@ export function LibraryView({
   onRemoveSaved,
   onRestoreDismissed,
 }: LibraryViewProps) {
+  const t = TRANSLATIONS[lang];
+  const l = t.library;
+
   const [title, setTitle] = useState('');
   const [mediaType, setMediaType] = useState<MediaType>('tv');
   const [platform, setPlatform] = useState<PlatformId>('netflix');
-  const [progress, setProgress] = useState('T1 · Ep 1');
+  const [progress, setProgress] = useState(l.defaultProgressTv);
   const [runtime, setRuntime] = useState('45');
   const [searchResults, setSearchResults] = useState<TmdbSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -40,7 +53,7 @@ export function LibraryView({
     if (!tmdbToken.trim() || !title.trim()) return;
     setSearching(true);
     try {
-      const found = await searchTmdbTitles(tmdbToken, title);
+      const found = await searchTmdbTitles(tmdbToken, title, fetch, lang);
       setSearchResults(found);
     } catch {
       setSearchResults([]);
@@ -53,7 +66,7 @@ export function LibraryView({
     setSelectedTmdb(result);
     setTitle(result.title);
     setMediaType(result.mediaType);
-    setProgress(result.mediaType === 'tv' ? 'T1 · Ep 1' : 'A medias');
+    setProgress(result.mediaType === 'tv' ? l.defaultProgressTv : l.defaultProgressMovie);
     setRuntime(result.mediaType === 'tv' ? '45' : '110');
     setSearchResults([]);
   }
@@ -72,7 +85,8 @@ export function LibraryView({
       title: cleanTitle,
       year: selectedTmdb?.year ?? 0,
       platform,
-      progressLabel: progress.trim() || (mediaType === 'tv' ? 'T1 · Ep 1' : 'A medias'),
+      progressLabel:
+        progress.trim() || (mediaType === 'tv' ? l.defaultProgressTv : l.defaultProgressMovie),
       runtimeMinutes: Math.max(15, Number(runtime) || 45),
       overview: selectedTmdb?.overview,
       posterUrl: selectedTmdb?.posterUrl,
@@ -81,7 +95,7 @@ export function LibraryView({
 
     onAddWatching(watchItem);
     setTitle('');
-    setProgress('T1 · Ep 1');
+    setProgress(l.defaultProgressTv);
     setSelectedTmdb(null);
     setSearchResults([]);
   }
@@ -101,25 +115,21 @@ export function LibraryView({
       <section aria-labelledby="heading-en-curso" className="space-y-4">
         <div>
           <h1 id="heading-en-curso" className="font-editorial text-2xl sm:text-3xl font-semibold">
-            En curso y biblioteca local
+            {l.heading}
           </h1>
-          <p className="text-sm text-[var(--muted)] mt-1">
-            Lo que añadas aquí alimenta el modo «Retomar a medias». Todo se guarda en tu navegador.
-          </p>
+          <p className="text-sm text-[var(--muted)] mt-1">{l.subtitle}</p>
         </div>
 
         <form
           onSubmit={handleAddSubmit}
           className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4"
         >
-          <h2 className="text-base font-semibold text-[var(--text)]">
-            Añadir serie o película a medias
-          </h2>
+          <h2 className="text-base font-semibold text-[var(--text)]">{l.addFormTitle}</h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div className="sm:col-span-5 space-y-1">
               <label htmlFor="watch-title" className="block text-xs font-medium text-[var(--muted)]">
-                Título
+                {l.titleLabel}
               </label>
               <div className="flex gap-2">
                 <input
@@ -131,7 +141,7 @@ export function LibraryView({
                     setTitle(e.target.value);
                     setSelectedTmdb(null);
                   }}
-                  placeholder="Ej. Severance"
+                  placeholder={l.titlePlaceholder}
                   className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
                 />
                 {tmdbToken.trim() && (
@@ -139,7 +149,7 @@ export function LibraryView({
                     type="button"
                     onClick={handleTmdbLookup}
                     disabled={searching || !title.trim()}
-                    aria-label="Buscar título en TMDB"
+                    aria-label={l.searchTmdbAria}
                     className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--accent)] px-3 py-2 text-xs font-medium cursor-pointer disabled:opacity-50"
                   >
                     <Search className="h-3.5 w-3.5" aria-hidden="true" />
@@ -151,7 +161,7 @@ export function LibraryView({
 
             <div className="sm:col-span-2 space-y-1">
               <label htmlFor="watch-type" className="block text-xs font-medium text-[var(--muted)]">
-                Formato
+                {l.formatLabel}
               </label>
               <select
                 id="watch-type"
@@ -159,14 +169,17 @@ export function LibraryView({
                 onChange={(e) => setMediaType(e.target.value as MediaType)}
                 className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2 text-sm text-[var(--text)]"
               >
-                <option value="tv">Serie</option>
-                <option value="movie">Película</option>
+                <option value="tv">{t.card.series}</option>
+                <option value="movie">{t.card.movie}</option>
               </select>
             </div>
 
             <div className="sm:col-span-2 space-y-1">
-              <label htmlFor="watch-platform" className="block text-xs font-medium text-[var(--muted)]">
-                Plataforma
+              <label
+                htmlFor="watch-platform"
+                className="block text-xs font-medium text-[var(--muted)]"
+              >
+                {l.platformLabel}
               </label>
               <select
                 id="watch-platform"
@@ -183,8 +196,11 @@ export function LibraryView({
             </div>
 
             <div className="sm:col-span-3 space-y-1">
-              <label htmlFor="watch-progress" className="block text-xs font-medium text-[var(--muted)]">
-                Progreso (ej. T2 · Ep 4)
+              <label
+                htmlFor="watch-progress"
+                className="block text-xs font-medium text-[var(--muted)]"
+              >
+                {l.progressLabel}
               </label>
               <input
                 id="watch-progress"
@@ -198,9 +214,7 @@ export function LibraryView({
 
           {searchResults.length > 0 && (
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2 space-y-1">
-              <p className="text-xs text-[var(--muted)] px-2 py-1">
-                Resultados de TMDB (elige uno para rellenar datos):
-              </p>
+              <p className="text-xs text-[var(--muted)] px-2 py-1">{l.tmdbResultsHint}</p>
               {searchResults.map((res) => (
                 <button
                   key={`${res.mediaType}-${res.tmdbId}`}
@@ -210,7 +224,7 @@ export function LibraryView({
                 >
                   <span className="font-medium text-[var(--text)]">{res.title}</span>
                   <span className="text-xs text-[var(--muted)]">
-                    {res.mediaType === 'tv' ? 'Serie' : 'Película'}
+                    {res.mediaType === 'tv' ? t.card.series : t.card.movie}
                     {res.year ? ` · ${res.year}` : ''}
                   </span>
                 </button>
@@ -220,7 +234,7 @@ export function LibraryView({
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs text-[var(--muted)]">
-              <label htmlFor="watch-runtime">Duración aprox. (min):</label>
+              <label htmlFor="watch-runtime">{l.runtimeLabel}</label>
               <input
                 id="watch-runtime"
                 type="number"
@@ -237,14 +251,14 @@ export function LibraryView({
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] px-4 py-2 text-sm font-semibold cursor-pointer"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Añadir a En curso
+              {l.addButton}
             </button>
           </div>
         </form>
 
         {library.watching.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[var(--border)] p-6 text-sm text-[var(--muted)]">
-            Todavía no tienes series ni películas en curso. Cuando pulses «Ver ahora» en una recomendación o añadas un título arriba, aparecerá aquí.
+            {l.emptyWatching}
           </div>
         ) : (
           <ul className="space-y-3 list-none p-0 m-0">
@@ -275,7 +289,7 @@ export function LibraryView({
                       onClick={() => bumpEpisode(item)}
                       className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--accent)] px-3 py-1.5 text-xs font-medium cursor-pointer"
                     >
-                      +1 episodio
+                      {l.bumpEpisode}
                     </button>
                   )}
                   <button
@@ -284,16 +298,16 @@ export function LibraryView({
                     className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--teal)] px-3 py-1.5 text-xs font-medium cursor-pointer"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 text-[var(--teal)]" aria-hidden="true" />
-                    Terminada
+                    {l.finished}
                   </button>
                   <button
                     type="button"
                     onClick={() => onRemoveWatching(item.id)}
-                    aria-label={`Quitar ${item.title} de En curso`}
+                    aria-label={l.removeWatchingAria(item.title)}
                     className="inline-flex items-center gap-1 rounded-lg border border-transparent hover:bg-[var(--danger-bg)] text-[var(--muted)] hover:text-[var(--danger)] px-2.5 py-1.5 text-xs font-medium cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Quitar
+                    {l.remove}
                   </button>
                 </div>
               </li>
@@ -304,15 +318,16 @@ export function LibraryView({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section aria-labelledby="heading-guardadas" className="space-y-3">
-          <h2 id="heading-guardadas" className="font-editorial text-xl font-semibold flex items-center gap-2">
+          <h2
+            id="heading-guardadas"
+            className="font-editorial text-xl font-semibold flex items-center gap-2"
+          >
             <Bookmark className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-            Guardadas para luego ({library.savedForLater.length})
+            {l.savedHeading(library.savedForLater.length)}
           </h2>
 
           {library.savedForLater.length === 0 ? (
-            <p className="text-sm text-[var(--muted)]">
-              No hay títulos guardados para más tarde.
-            </p>
+            <p className="text-sm text-[var(--muted)]">{l.emptySaved}</p>
           ) : (
             <ul className="space-y-2 list-none p-0 m-0">
               {library.savedForLater.map((item) => (
@@ -333,15 +348,15 @@ export function LibraryView({
                       onClick={() => onMoveSavedToWatching(item)}
                       className="rounded-md bg-[var(--accent)] text-[var(--accent-fg)] px-2.5 py-1 text-xs font-semibold cursor-pointer"
                     >
-                      Ver ahora
+                      {t.card.watchNow}
                     </button>
                     <button
                       type="button"
                       onClick={() => onRemoveSaved(item.id)}
-                      aria-label={`Eliminar ${item.title} de guardadas`}
+                      aria-label={l.removeSavedAria(item.title)}
                       className="rounded-md border border-[var(--border)] px-2 py-1 text-xs text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
                     >
-                      Quitar
+                      {l.remove}
                     </button>
                   </div>
                 </li>
@@ -352,13 +367,11 @@ export function LibraryView({
 
         <section aria-labelledby="heading-descartadas" className="space-y-3">
           <h2 id="heading-descartadas" className="font-editorial text-xl font-semibold">
-            Descartadas ({library.dismissed.length})
+            {l.dismissedHeading(library.dismissed.length)}
           </h2>
 
           {library.dismissed.length === 0 ? (
-            <p className="text-sm text-[var(--muted)]">
-              Ningún título descartado todavía. Lo que descartes no volverá a sugerirse.
-            </p>
+            <p className="text-sm text-[var(--muted)]">{l.emptyDismissed}</p>
           ) : (
             <ul className="space-y-2 list-none p-0 m-0">
               {library.dismissed.map((entry) => (
@@ -378,7 +391,7 @@ export function LibraryView({
                     className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--accent)] px-2.5 py-1 text-xs font-medium cursor-pointer shrink-0"
                   >
                     <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                    Restaurar
+                    {l.restore}
                   </button>
                 </li>
               ))}

@@ -3,25 +3,30 @@ import {
   Clapperboard,
   Film,
   ListVideo,
+  Loader2,
   Moon,
   Settings,
   SlidersHorizontal,
   Sun,
   Undo2,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LibraryView } from './components/LibraryView';
 import { ProfileView } from './components/ProfileView';
 import { RecommendationCard } from './components/RecommendationCard';
+import { SearchStatusBar } from './components/SearchStatusBar';
 import { SelectorPanel } from './components/SelectorPanel';
 import { SettingsView } from './components/SettingsView';
+import { TRANSLATIONS } from './i18n/translations';
 import { getRecommendations } from './services/recommender';
 import {
   clearApiKeys,
+  loadLanguage,
   loadLibrary,
   loadProfile,
   loadSettings,
   loadTheme,
+  saveLanguage,
   saveLibrary,
   saveProfile,
   saveSettings,
@@ -30,6 +35,8 @@ import {
 import type {
   ApiSettings,
   CatalogItem,
+  Language,
+  LastSearchState,
   LibraryState,
   RecommendationResult,
   SelectionPreferences,
@@ -46,14 +53,24 @@ interface ToastState {
 }
 
 const INITIAL_PREFS: SelectionPreferences = {
+  mediaFilter: 'all',
+  resultCount: 3,
   timeBudget: 'medium',
   energy: 'hooked',
   mode: 'new',
   moodNote: '',
 };
 
+function formatTimeStamp(lang: Language): string {
+  return new Date().toLocaleTimeString(lang === 'en' ? 'en-GB' : 'es-ES', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export default function App() {
   const [theme, setTheme] = useState<ThemePreference>(() => loadTheme());
+  const [lang, setLang] = useState<Language>(() => loadLanguage());
   const [activeTab, setActiveTab] = useState<ActiveTab>('today');
   const [profile, setProfile] = useState<TasteProfile>(() => loadProfile());
   const [settings, setSettings] = useState<ApiSettings>(() => loadSettings());
@@ -64,11 +81,26 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [lastSearch, setLastSearch] = useState<LastSearchState>({
+    status: 'idle',
+    startedAt: '',
+    mediaFilter: INITIAL_PREFS.mediaFilter,
+    resultCount: INITIAL_PREFS.resultCount,
+  });
+
+  const requestSeqRef = useRef(0);
+  const t = TRANSLATIONS[lang];
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     saveTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.title = TRANSLATIONS[lang].documentTitle;
+    saveLanguage(lang);
+  }, [lang]);
 
   const savedIds = useMemo(
     () => new Set(library.savedForLater.map((item) => item.id)),
@@ -81,35 +113,94 @@ export default function App() {
       currentSettings: ApiSettings,
       currentLibrary: LibraryState,
       currentPrefs: SelectionPreferences,
+      currentLang: Language,
     ) => {
+      const requestId = ++requestSeqRef.current;
+      const startedAt = formatTimeStamp(currentLang);
+      const expectedSource: LastSearchState['source'] =
+        currentPrefs.mode === 'resume' && currentLibrary.watching.length > 0
+          ? 'watchlist'
+          : currentSettings.tmdbToken.trim()
+            ? 'tmdb'
+            : 'demo';
+
       setLoading(true);
       setErrorMsg(null);
+      setLastSearch({
+        status: 'searching',
+        startedAt,
+        mediaFilter: currentPrefs.mediaFilter,
+        resultCount: currentPrefs.resultCount,
+        source: expectedSource,
+      });
+
       try {
         const res = await getRecommendations(
           currentProfile,
           currentSettings,
           currentLibrary,
           currentPrefs,
+          fetch,
+          currentLang,
         );
+        if (requestId !== requestSeqRef.current) return;
+
+        const finishedAt = formatTimeStamp(currentLang);
         setResult(res);
+        setLastSearch({
+          status: res.recommendations.length > 0 ? 'success' : 'empty',
+          startedAt,
+          finishedAt,
+          mediaFilter: currentPrefs.mediaFilter,
+          resultCount: currentPrefs.resultCount,
+          foundCount: res.recommendations.length,
+          candidateCount: res.candidateCount,
+          source: res.source,
+        });
       } catch (err) {
-        setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : 'No se pudieron obtener recomendaciones en este momento.',
-        );
+        if (requestId !== requestSeqRef.current) return;
+
+        const message =
+          err instanceof Error ? err.message : TRANSLATIONS[currentLang].today.errorFallback;
+        const finishedAt = formatTimeStamp(currentLang);
+        setErrorMsg(message);
+        setLastSearch({
+          status: 'error',
+          startedAt,
+          finishedAt,
+          mediaFilter: currentPrefs.mediaFilter,
+          resultCount: currentPrefs.resultCount,
+          source: expectedSource,
+          errorMessage: message,
+        });
       } finally {
-        setLoading(false);
+        if (requestId === requestSeqRef.current) {
+          setLoading(false);
+        }
       }
     },
     [],
   );
 
   useEffect(() => {
-    void runSelection(profile, settings, library, prefs);
+    void runSelection(profile, settings, library, prefs, lang);
     // Solo la carga inicial para tener una selección lista al abrir
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function handleLanguageChange(nextLang: Language) {
+    if (nextLang === lang) return;
+    setLang(nextLang);
+    void runSelection(profile, settings, library, prefs, nextLang);
+  }
+
+  function handleLaunchSearchFromBar() {
+    if (activeTab !== 'today') {
+      setActiveTab('today');
+    }
+    setToast(null);
+    void runSelection(profile, settings, library, prefs, lang);
+  }
 
   function updateLibrary(updater: (prev: LibraryState) => LibraryState) {
     setLibrary((prev) => {
@@ -127,7 +218,9 @@ export default function App() {
       title: item.title,
       year: item.year,
       platform: item.platforms[0] ?? 'netflix',
-      progressLabel: item.progressLabel ?? (item.mediaType === 'tv' ? 'T1 · Ep 1' : 'Empezada'),
+      progressLabel:
+        item.progressLabel ??
+        (item.mediaType === 'tv' ? t.library.defaultProgressTv : t.library.startedMovie),
       runtimeMinutes: item.runtimeMinutes,
       overview: item.overview,
       posterUrl: item.posterUrl,
@@ -140,7 +233,7 @@ export default function App() {
       savedForLater: prev.savedForLater.filter((s) => s.id !== item.id),
     }));
 
-    setToast({ message: `«${item.title}» añadida a tu lista En curso.` });
+    setToast({ message: t.toast.addedWatching(item.title) });
   }
 
   function handleSaveLater(item: CatalogItem) {
@@ -150,7 +243,7 @@ export default function App() {
         ? prev.savedForLater
         : [item, ...prev.savedForLater],
     }));
-    setToast({ message: `«${item.title}» guardada para otro día.` });
+    setToast({ message: t.toast.savedLater(item.title) });
   }
 
   function handleDismiss(item: CatalogItem) {
@@ -170,10 +263,10 @@ export default function App() {
     setLibrary(nextLibrary);
     saveLibrary(nextLibrary);
     setToast({
-      message: `«${item.title}» descartada para siempre.`,
+      message: t.toast.dismissed(item.title),
       undoDismissId: item.id,
     });
-    void runSelection(profile, settings, nextLibrary, prefs);
+    void runSelection(profile, settings, nextLibrary, prefs, lang);
   }
 
   function handleRestoreDismissed(id: string) {
@@ -184,11 +277,9 @@ export default function App() {
     };
     setLibrary(nextLibrary);
     saveLibrary(nextLibrary);
-    setToast(
-      restored ? { message: `«${restored.title}» restaurada al catálogo.` } : null,
-    );
+    setToast(restored ? { message: t.toast.restored(restored.title) } : null);
     if (activeTab === 'today') {
-      void runSelection(profile, settings, nextLibrary, prefs);
+      void runSelection(profile, settings, nextLibrary, prefs, lang);
     }
   }
 
@@ -210,107 +301,142 @@ export default function App() {
   const primaryPick = result?.recommendations[0];
   const secondaryPicks = result?.recommendations.slice(1) ?? [];
 
-  const sourceBadge = settings.tmdbToken.trim()
-    ? 'TMDB ES · Motor local'
-    : 'Modo demostración';
+  const sourceBadge = settings.tmdbToken.trim() ? t.brandSubtitleTmdb : t.brandSubtitleDemo;
+  const activeSourceLabel = t.sources[lastSearch.source ?? (settings.tmdbToken.trim() ? 'tmdb' : 'demo')];
+  const activeMediaLabel = t.mediaFilterLabels[prefs.mediaFilter];
 
   const navItems: Array<{ id: ActiveTab; label: string; icon: typeof Film; badge?: number }> = [
-    { id: 'today', label: 'Hoy', icon: Film },
-    { id: 'library', label: 'En curso', icon: ListVideo, badge: library.watching.length },
-    { id: 'profile', label: 'Mi perfil', icon: SlidersHorizontal },
-    { id: 'settings', label: 'Ajustes', icon: Settings },
+    { id: 'today', label: t.nav.today, icon: Film },
+    { id: 'library', label: t.nav.library, icon: ListVideo, badge: library.watching.length },
+    { id: 'profile', label: t.nav.profile, icon: SlidersHorizontal },
+    { id: 'settings', label: t.nav.settings, icon: Settings },
   ];
+
+  const languageSwitch = (
+    <div
+      role="group"
+      aria-label={t.languageSwitchLabel}
+      className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface)] p-0.5 shrink-0"
+    >
+      {(['es', 'en'] as const).map((code) => {
+        const active = lang === code;
+        return (
+          <button
+            key={code}
+            type="button"
+            aria-pressed={active}
+            onClick={() => handleLanguageChange(code)}
+            className={`rounded-md px-2 py-1 text-xs font-semibold uppercase cursor-pointer ${
+              active
+                ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                : 'text-[var(--muted)] hover:text-[var(--text)]'
+            }`}
+          >
+            {code}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const themeButton = (
+    <button
+      type="button"
+      onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+      aria-label={theme === 'dark' ? t.themeToggleToLight : t.themeToggleToDark}
+      title={theme === 'dark' ? t.themeToggleToLight : t.themeToggleToDark}
+      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+    >
+      {theme === 'dark' ? (
+        <Sun className="h-4 w-4" aria-hidden="true" />
+      ) : (
+        <Moon className="h-4 w-4" aria-hidden="true" />
+      )}
+    </button>
+  );
 
   return (
     <div className="min-h-screen flex flex-col">
       <a href="#main-content" className="skip-link">
-        Saltar al contenido principal
+        {t.skipToContent}
       </a>
 
-      <header className="sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span
-                aria-hidden="true"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--accent)]"
-              >
-                <Clapperboard className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="font-editorial text-lg font-semibold leading-none text-[var(--text)]">
-                  Cartelera
-                </p>
-                <p className="text-xs text-[var(--muted)] mt-0.5">{sourceBadge}</p>
+      <div className="sticky top-0 z-30">
+        <header className="border-b border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--accent)]"
+                >
+                  <Clapperboard className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="font-editorial text-lg font-semibold leading-none text-[var(--text)]">
+                    Cartelera
+                  </p>
+                  <p className="text-xs text-[var(--muted)] mt-0.5">{sourceBadge}</p>
+                </div>
+              </div>
+
+              <div className="sm:hidden flex items-center gap-1.5">
+                {languageSwitch}
+                {themeButton}
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-              aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-              title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-              className="sm:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] cursor-pointer shrink-0"
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
-          </div>
+            <div className="flex items-center justify-between sm:justify-end gap-1.5">
+              <nav
+                aria-label={t.navAriaLabel}
+                className="flex flex-wrap items-center gap-1 sm:gap-1.5"
+              >
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const current = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-current={current ? 'page' : undefined}
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        setToast(null);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium cursor-pointer whitespace-nowrap ${
+                        current
+                          ? 'bg-[var(--surface-2)] text-[var(--text)] border border-[var(--border)]'
+                          : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] border border-transparent'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{item.label}</span>
+                      {item.badge !== undefined && item.badge > 0 && (
+                        <span className="rounded-full bg-[var(--accent)] text-[var(--accent-fg)] px-1.5 py-0.2 text-[11px] font-semibold">
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
 
-          <div className="flex items-center justify-between sm:justify-end gap-1.5">
-            <nav
-              aria-label="Navegación principal"
-              className="flex flex-wrap items-center gap-1 sm:gap-1.5"
-            >
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const current = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-current={current ? 'page' : undefined}
-                    onClick={() => {
-                      setActiveTab(item.id);
-                      setToast(null);
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium cursor-pointer whitespace-nowrap ${
-                      current
-                        ? 'bg-[var(--surface-2)] text-[var(--text)] border border-[var(--border)]'
-                        : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] border border-transparent'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
-                    {item.badge !== undefined && item.badge > 0 && (
-                      <span className="rounded-full bg-[var(--accent)] text-[var(--accent-fg)] px-1.5 py-0.2 text-[11px] font-semibold">
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-
-            <button
-              type="button"
-              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-              aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-              title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-              className="hidden sm:inline-flex ml-1 h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] cursor-pointer shrink-0"
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
+              <div className="hidden sm:flex items-center gap-1.5 ml-1">
+                {languageSwitch}
+                {themeButton}
+              </div>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
+
+        <SearchStatusBar
+          lang={lang}
+          loading={loading}
+          lastSearch={lastSearch}
+          hasTmdbToken={Boolean(settings.tmdbToken.trim())}
+          onLaunchSearch={handleLaunchSearchFromBar}
+        />
+      </div>
 
       <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 py-6 sm:py-8">
         {toast && (
@@ -328,7 +454,7 @@ export default function App() {
                   className="inline-flex items-center gap-1 rounded-md border border-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[var(--text)] cursor-pointer"
                 >
                   <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Deshacer
+                  {t.toast.undo}
                 </button>
               )}
               <button
@@ -336,7 +462,7 @@ export default function App() {
                 onClick={() => setToast(null)}
                 className="text-xs text-[var(--muted)] hover:text-[var(--text)] cursor-pointer px-1"
               >
-                Cerrar
+                {t.toast.close}
               </button>
             </div>
           </div>
@@ -344,13 +470,14 @@ export default function App() {
 
         {activeTab === 'today' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <aside className="lg:col-span-4 lg:sticky lg:top-20">
+            <aside className="lg:col-span-4 lg:sticky lg:top-32">
               <SelectorPanel
+                lang={lang}
                 prefs={prefs}
                 loading={loading}
                 hasResults={Boolean(result && result.recommendations.length > 0)}
                 onChange={setPrefs}
-                onSubmit={() => void runSelection(profile, settings, library, prefs)}
+                onSubmit={() => void runSelection(profile, settings, library, prefs, lang)}
               />
             </aside>
 
@@ -361,12 +488,12 @@ export default function App() {
                     id="heading-cartelera"
                     className="font-editorial text-2xl sm:text-3xl font-semibold tracking-tight"
                   >
-                    Tu cartelera de hoy
+                    {t.today.heading}
                   </h1>
                   <p className="text-sm text-[var(--muted)] mt-0.5">
                     {result
-                      ? `3 propuestas filtradas sobre ${result.candidateCount} candidatos en tus plataformas.`
-                      : 'Ajusta el selector para recibir tres opciones sin ruido.'}
+                      ? t.today.subtitleWithResults(result.recommendations.length, result.candidateCount)
+                      : t.today.subtitleEmpty}
                   </p>
                 </div>
 
@@ -376,10 +503,35 @@ export default function App() {
                     onClick={() => setActiveTab('settings')}
                     className="rounded-lg border border-[var(--accent)]/60 bg-[var(--surface)] hover:border-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--text)] cursor-pointer"
                   >
-                    Conectar catálogo real (TMDB)
+                    {t.today.connectTmdbCta}
                   </button>
                 )}
               </div>
+
+              {loading && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="rounded-xl border border-[var(--accent)] bg-[var(--accent)]/12 p-4 flex items-start gap-3 text-sm"
+                >
+                  <Loader2
+                    className="h-5 w-5 text-[var(--accent)] animate-spin shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <div className="space-y-0.5">
+                    <p className="font-semibold text-[var(--text)]">
+                      {t.searchBar.inProgressBannerTitle}
+                    </p>
+                    <p className="text-[var(--muted)]">
+                      {t.searchBar.inProgressBannerDetail(
+                        activeSourceLabel,
+                        activeMediaLabel,
+                        prefs.resultCount,
+                      )}
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {errorMsg && (
                 <div
@@ -391,7 +543,7 @@ export default function App() {
                     aria-hidden="true"
                   />
                   <div className="space-y-1">
-                    <p className="font-semibold text-[var(--text)]">No se pudo completar la consulta</p>
+                    <p className="font-semibold text-[var(--text)]">{t.today.errorHeading}</p>
                     <p className="text-[var(--muted)]">{errorMsg}</p>
                   </div>
                 </div>
@@ -408,18 +560,14 @@ export default function App() {
 
               {!loading && result && result.recommendations.length === 0 && !errorMsg && (
                 <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-8 space-y-3">
-                  <p className="font-editorial text-xl font-semibold">
-                    No quedan títulos que encajen con estos filtros
-                  </p>
-                  <p className="text-sm text-[var(--muted)]">
-                    Prueba a cambiar la duración a «Sin límite», activar más plataformas en tu perfil
-                    o restaurar algún título desde la pestaña «En curso».
-                  </p>
+                  <p className="font-editorial text-xl font-semibold">{t.today.emptyTitle}</p>
+                  <p className="text-sm text-[var(--muted)]">{t.today.emptyBody}</p>
                 </div>
               )}
 
               {primaryPick && (
                 <RecommendationCard
+                  lang={lang}
                   recommendation={primaryPick}
                   isSaved={savedIds.has(primaryPick.item.id)}
                   onWatchNow={handleWatchNow}
@@ -433,6 +581,7 @@ export default function App() {
                   {secondaryPicks.map((rec) => (
                     <RecommendationCard
                       key={rec.item.id}
+                      lang={lang}
                       recommendation={rec}
                       isSaved={savedIds.has(rec.item.id)}
                       onWatchNow={handleWatchNow}
@@ -448,6 +597,7 @@ export default function App() {
 
         {activeTab === 'library' && (
           <LibraryView
+            lang={lang}
             library={library}
             tmdbToken={settings.tmdbToken}
             onAddWatching={(item) => {
@@ -455,7 +605,7 @@ export default function App() {
                 ...prev,
                 watching: [item, ...prev.watching.filter((w) => w.id !== item.id)],
               }));
-              setToast({ message: `«${item.title}» añadida a En curso.` });
+              setToast({ message: t.toast.addedWatching(item.title) });
             }}
             onUpdateProgress={(id, progressLabel) =>
               updateLibrary((prev) => ({
@@ -475,7 +625,7 @@ export default function App() {
                   : [...prev.watchedIds, id],
               }));
               if (target) {
-                setToast({ message: `«${target.title}» marcada como terminada.` });
+                setToast({ message: t.toast.finished(target.title) });
               }
             }}
             onRemoveWatching={(id) =>
@@ -496,11 +646,12 @@ export default function App() {
         )}
 
         {activeTab === 'profile' && (
-          <ProfileView profile={profile} onSaveProfile={handleSaveProfile} />
+          <ProfileView lang={lang} profile={profile} onSaveProfile={handleSaveProfile} />
         )}
 
         {activeTab === 'settings' && (
           <SettingsView
+            lang={lang}
             settings={settings}
             onSaveSettings={handleSaveSettings}
             onClearKeys={handleClearKeys}
@@ -510,8 +661,8 @@ export default function App() {
 
       <footer className="border-t border-[var(--border)] mt-10">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
-          <span>Cartelera · dmgtools · Datos de catálogo proporcionados por TMDB (región ES)</span>
-          <span>Las claves y preferencias permanecen exclusivamente en tu navegador.</span>
+          <span>{t.footer.left}</span>
+          <span>{t.footer.right}</span>
         </div>
       </footer>
     </div>

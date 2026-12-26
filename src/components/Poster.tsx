@@ -1,12 +1,15 @@
 import { PLATFORMS } from '../data/platforms';
-import type { CatalogItem } from '../types';
+import { TRANSLATIONS } from '../i18n/translations';
+import type { CatalogItem, Language } from '../types';
 
 interface PosterProps {
+  lang: Language;
   item: CatalogItem;
   size?: 'large' | 'compact';
 }
 
-export function Poster({ item, size = 'large' }: PosterProps) {
+export function Poster({ lang, item, size = 'large' }: PosterProps) {
+  const t = TRANSLATIONS[lang].card;
   const dimensions =
     size === 'large'
       ? 'w-32 sm:w-44 aspect-[2/3] shrink-0'
@@ -16,7 +19,7 @@ export function Poster({ item, size = 'large' }: PosterProps) {
     return (
       <img
         src={item.posterUrl}
-        alt={`Cartel de ${item.title}`}
+        alt={t.posterAlt(item.title)}
         loading="lazy"
         className={`${dimensions} rounded-lg object-cover border border-[var(--border)] bg-[var(--surface-2)]`}
       />
@@ -40,7 +43,7 @@ export function Poster({ item, size = 'large' }: PosterProps) {
         style={{ backgroundColor: accentStripe }}
       />
       <div className="text-[10px] sm:text-[11px] font-medium text-[var(--muted)] pt-1 leading-tight">
-        {item.mediaType === 'tv' ? 'Serie' : 'Película'}
+        {item.mediaType === 'tv' ? t.series : t.movie}
         {item.year > 0 ? ` · ${item.year}` : ''}
       </div>
       <div
@@ -51,7 +54,7 @@ export function Poster({ item, size = 'large' }: PosterProps) {
         {item.title}
       </div>
       <div className="text-[10px] sm:text-[11px] font-medium text-[var(--muted)] truncate">
-        {primaryPlatform?.shortName ?? 'Catálogo ES'}
+        {primaryPlatform?.shortName ?? t.catalogFallback}
       </div>
     </div>
   );

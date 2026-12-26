@@ -1,9 +1,12 @@
-import { DEMO_CATALOG } from '../data/demoCatalog';
+import { getDemoCatalog } from '../data/demoCatalog';
 import { PLATFORMS, inferExcludedGenreIds, inferPreferredGenreIds } from '../data/platforms';
+import { TRANSLATIONS } from '../i18n/translations';
 import type {
   ApiSettings,
   CatalogItem,
+  Language,
   LibraryState,
+  MediaFilter,
   Recommendation,
   RecommendationResult,
   RecommendationSlot,
@@ -13,13 +16,12 @@ import type {
 } from '../types';
 import { fetchTmdbCandidates } from './tmdb';
 
-const SLOT_LABELS: Record<RecommendationSlot, string> = {
-  primary: 'Elección directa para hoy',
-  alternative: 'Alternativa o joya menos obvia',
-  wildcard: 'Comodín',
-};
+function matchesMediaFilter(mediaType: CatalogItem['mediaType'], filter: MediaFilter): boolean {
+  return filter === 'all' || mediaType === filter;
+}
 
-function watchItemToCatalogItem(watch: WatchItem): CatalogItem {
+function watchItemToCatalogItem(watch: WatchItem, lang: Language): CatalogItem {
+  const t = TRANSLATIONS[lang].recommender;
   return {
     id: watch.id,
     tmdbId: watch.tmdbId,
@@ -36,7 +38,7 @@ function watchItemToCatalogItem(watch: WatchItem): CatalogItem {
     genreIds: [],
     voteAverage: 8.0,
     voteCount: 500,
-    overview: watch.overview || 'Título de tu lista «En curso» pendiente de retomar.',
+    overview: watch.overview || t.watchlistOverviewFallback,
     posterUrl: watch.posterUrl,
     source: 'watchlist',
     progressLabel: watch.progressLabel,
@@ -107,35 +109,41 @@ function buildLocalReason(
   item: CatalogItem,
   slot: RecommendationSlot,
   prefs: SelectionPreferences,
+  lang: Language,
 ): string {
+  const t = TRANSLATIONS[lang].recommender;
+
   if (item.source === 'watchlist' && item.progressLabel) {
-    return `Ya la tienes empezada (${item.progressLabel}) y encaja con el tiempo que tienes hoy.`;
+    return t.reasonWatchlist(item.progressLabel);
   }
 
-  const platformName = PLATFORMS[item.platforms[0]]?.shortName ?? 'tu catálogo';
-  const genreText = item.genres.slice(0, 2).join(' y ').toLowerCase() || 'tu perfil';
+  const platformName = PLATFORMS[item.platforms[0]]?.shortName ?? t.yourCatalog;
+  const genreText = item.genres.slice(0, 2).join(t.andConnector).toLowerCase() || t.yourProfile;
 
   if (slot === 'alternative' && item.platforms.includes('filmin')) {
-    return `Joya de ${genreText} en Filmin con nota media ${item.voteAverage.toFixed(1)}, ideal para salir de lo obvio.`;
+    return t.reasonFilmin(genreText, item.voteAverage.toFixed(1));
   }
 
   if (prefs.energy === 'unwind') {
-    return `Opción ágil de ${genreText} en ${platformName} (${item.runtimeLabel}) para desconectar sin perder calidad.`;
+    return t.reasonUnwind(genreText, platformName, item.runtimeLabel);
   }
 
   if (prefs.energy === 'dense') {
-    return `Propuesta con peso narrativo (${genreText}) disponible en ${platformName}, bien valorada (${item.voteAverage.toFixed(1)}).`;
+    return t.reasonDense(genreText, platformName, item.voteAverage.toFixed(1));
   }
 
-  return `Buen encaje de ${genreText} en ${platformName} (${item.runtimeLabel}) con sólido pulso narrativo.`;
+  return t.reasonDefault(genreText, platformName, item.runtimeLabel);
 }
 
 export function rankLocally(
   candidates: CatalogItem[],
   profile: TasteProfile,
   prefs: SelectionPreferences,
+  lang: Language = 'es',
 ): Recommendation[] {
+  const limit = Math.max(1, Math.min(prefs.resultCount || 3, 20));
   const scored = [...candidates]
+    .filter((item) => matchesMediaFilter(item.mediaType, prefs.mediaFilter))
     .map((item) => ({ item, score: scoreCandidateLocally(item, profile, prefs) }))
     .sort((a, b) => b.score - a.score);
 
@@ -149,42 +157,59 @@ export function rankLocally(
   usedIds.add(scored[0].item.id);
 
   // 2. Alternative: priorizar Filmin o plataforma distinta al primero si existe
-  const firstPlatform = chosen[0].platforms[0];
-  const altCandidate =
-    scored.find(
-      (entry) =>
-        !usedIds.has(entry.item.id) &&
-        (entry.item.platforms.includes('filmin') || entry.item.platforms[0] !== firstPlatform),
-    ) ?? scored.find((entry) => !usedIds.has(entry.item.id));
+  if (chosen.length < limit) {
+    const firstPlatform = chosen[0].platforms[0];
+    const altCandidate =
+      scored.find(
+        (entry) =>
+          !usedIds.has(entry.item.id) &&
+          (entry.item.platforms.includes('filmin') || entry.item.platforms[0] !== firstPlatform),
+      ) ?? scored.find((entry) => !usedIds.has(entry.item.id));
 
-  if (altCandidate) {
-    chosen.push(altCandidate.item);
-    usedIds.add(altCandidate.item.id);
+    if (altCandidate) {
+      chosen.push(altCandidate.item);
+      usedIds.add(altCandidate.item.id);
+    }
   }
 
   // 3. Wildcard: priorizar formato distinto (serie vs película) o siguiente mejor
-  const firstType = chosen[0].mediaType;
-  const wildCandidate =
-    scored.find((entry) => !usedIds.has(entry.item.id) && entry.item.mediaType !== firstType) ??
-    scored.find((entry) => !usedIds.has(entry.item.id));
+  if (chosen.length < limit) {
+    const firstType = chosen[0].mediaType;
+    const wildCandidate =
+      scored.find((entry) => !usedIds.has(entry.item.id) && entry.item.mediaType !== firstType) ??
+      scored.find((entry) => !usedIds.has(entry.item.id));
 
-  if (wildCandidate) {
-    chosen.push(wildCandidate.item);
-    usedIds.add(wildCandidate.item.id);
+    if (wildCandidate) {
+      chosen.push(wildCandidate.item);
+      usedIds.add(wildCandidate.item.id);
+    }
   }
 
-  const slots: RecommendationSlot[] = ['primary', 'alternative', 'wildcard'];
+  // 4..N: completar hasta el número de resultados pedido por el usuario
+  for (const entry of scored) {
+    if (chosen.length >= limit) break;
+    if (usedIds.has(entry.item.id)) continue;
+    chosen.push(entry.item);
+    usedIds.add(entry.item.id);
+  }
+
+  const slotTexts = TRANSLATIONS[lang].slots;
 
   return chosen.map((item, idx) => {
-    const slot = slots[idx];
+    const slot: RecommendationSlot =
+      idx === 0 ? 'primary' : idx === 1 ? 'alternative' : idx === 2 ? 'wildcard' : 'extra';
+    const slotLabel =
+      slot === 'extra'
+        ? slotTexts.extra(idx + 1)
+        : slot === 'wildcard' && prefs.mode === 'resume'
+          ? slotTexts.resumeWildcard
+          : slotTexts[slot];
+
     return {
       item,
       slot,
-      slotLabel:
-        slot === 'wildcard' && prefs.mode === 'resume'
-          ? 'Para retomar hoy'
-          : SLOT_LABELS[slot],
-      reason: buildLocalReason(item, slot, prefs),
+      slotLabel,
+      reason: buildLocalReason(item, slot, prefs, lang),
       engine: 'local',
     };
   });
@@ -196,7 +221,9 @@ export async function getRecommendations(
   library: LibraryState,
   prefs: SelectionPreferences,
   fetchImpl: typeof fetch = fetch,
+  lang: Language = 'es',
 ): Promise<RecommendationResult> {
+  const t = TRANSLATIONS[lang].recommender;
   const excludedIds = new Set<string>([
     ...library.watchedIds,
     ...library.dismissed.map((d) => d.id),
@@ -204,24 +231,27 @@ export async function getRecommendations(
 
   const activePlatforms = new Set(profile.plataformas);
   const excludedGenres = new Set(inferExcludedGenreIds(profile.lineasRojas));
+  const desiredCount = Math.max(1, Math.min(prefs.resultCount || 3, 20));
 
   // Modo «Retomar a medias»: usa primero la lista en curso del usuario
   if (prefs.mode === 'resume') {
     const watchingItems = library.watching
-      .filter((w) => activePlatforms.has(w.platform) && !excludedIds.has(w.id))
-      .map(watchItemToCatalogItem);
+      .filter(
+        (w) =>
+          activePlatforms.has(w.platform) &&
+          !excludedIds.has(w.id) &&
+          matchesMediaFilter(w.mediaType, prefs.mediaFilter),
+      )
+      .map((w) => watchItemToCatalogItem(w, lang));
 
     if (watchingItems.length > 0) {
-      const localPicks = rankLocally(watchingItems, profile, prefs);
+      const localPicks = rankLocally(watchingItems, profile, prefs, lang);
       return {
         recommendations: localPicks,
         source: 'watchlist',
         engine: 'local',
         candidateCount: watchingItems.length,
-        notice:
-          watchingItems.length < 3
-            ? 'Mostrando tus títulos en curso. Puedes añadir más en la pestaña «En curso».'
-            : undefined,
+        notice: watchingItems.length < desiredCount ? t.watchlistFewNotice : undefined,
       };
     }
   }
@@ -238,36 +268,36 @@ export async function getRecommendations(
         prefs,
         excludedIds,
         fetchImpl,
+        lang,
       );
       source = 'tmdb';
       if (candidates.length === 0) {
-        notice =
-          'TMDB no devolvió títulos nuevos con estos filtros exactos; prueba a ampliar la duración o revisar tus descartes.';
+        notice = t.tmdbEmptyNotice;
       }
     } catch (error) {
-      const msg = error instanceof Error ? error.message : 'Error consultando TMDB.';
+      const msg = error instanceof Error ? error.message : t.tmdbErrorFallback;
       throw new Error(msg);
     }
   } else {
-    candidates = DEMO_CATALOG.filter((item) => {
+    candidates = getDemoCatalog(lang).filter((item) => {
       if (excludedIds.has(item.id)) return false;
+      if (!matchesMediaFilter(item.mediaType, prefs.mediaFilter)) return false;
       if (!item.platforms.some((p) => activePlatforms.has(p))) return false;
       if (item.genreIds.some((gid) => excludedGenres.has(gid))) return false;
       return true;
     });
     source = 'demo';
-    notice =
-      'Modo demostración: añade tu token gratuito de TMDB en Ajustes para consultar el catálogo real de España.';
+    notice = t.demoNotice;
   }
 
-  // Filtrado suave por duración (si vacía el pool, mantenemos todos y lo penalizamos en el ranking)
+  // Filtrado suave por duración (si deja menos de los pedidos, mantenemos todos y lo penalizamos en el ranking)
   const timeFiltered = candidates.filter((item) => matchesTimeBudget(item, prefs.timeBudget));
-  const poolForRanking = timeFiltered.length >= 3 ? timeFiltered : candidates;
+  const poolForRanking = timeFiltered.length >= desiredCount ? timeFiltered : candidates;
 
   // Preselección determinista de los mejores candidatos
   const preRanked = [...poolForRanking]
     .sort((a, b) => scoreCandidateLocally(b, profile, prefs) - scoreCandidateLocally(a, profile, prefs))
-    .slice(0, 15);
+    .slice(0, Math.max(desiredCount * 2, 24));
 
   if (preRanked.length === 0) {
     return {
@@ -275,14 +305,12 @@ export async function getRecommendations(
       source,
       engine: 'local',
       candidateCount: 0,
-      notice:
-        notice ??
-        'No quedan candidatos con los filtros y plataformas activas. Prueba a cambiar los filtros o restaurar descartes.',
+      notice: notice ?? t.noCandidatesNotice,
     };
   }
 
   return {
-    recommendations: rankLocally(preRanked, profile, prefs),
+    recommendations: rankLocally(preRanked, profile, prefs, lang),
     source,
     engine: 'local',
     candidateCount: poolForRanking.length,

@@ -21,23 +21,67 @@ async function maybeCapture(page: Page, filename: string) {
   await page.screenshot({ path: path.join(CAPTURAS_DIR, filename), fullPage: true });
 }
 
-test.describe('Cartelera — flujo funcional y accesibilidad WCAG 2.2 AA', () => {
-  test('modo oscuro y modo claro en vista principal, perfil, biblioteca y ajustes', async ({
+test.describe('Cartelera — flujo funcional, filtros, idioma y accesibilidad WCAG 2.2 AA', () => {
+  test('dark por defecto, barra fija de búsqueda, modo claro/oscuro, inglés y todas las vistas', async ({
     page,
   }) => {
-    await page.emulateMedia({ colorScheme: 'dark' });
+    // Incluso cuando el sistema prefiere modo claro, la web debe arrancar en modo oscuro
+    await page.emulateMedia({ colorScheme: 'light' });
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/');
 
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect(page.getByRole('heading', { name: 'Tu cartelera de hoy' })).toBeVisible();
     await expect(page.getByRole('article')).toHaveCount(3);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+    // Barra superior de búsqueda rápida visible sin hacer scroll y mostrando el estado de la última búsqueda
+    const searchRegion = page.getByRole('region', { name: 'Barra de búsqueda rápida y estado' });
+    await expect(searchRegion).toBeVisible();
+    await expect(searchRegion).toContainText('Última búsqueda');
+    await expect(searchRegion.getByRole('button', { name: 'Relanzar búsqueda' })).toBeInViewport();
 
     // 1. Modo oscuro con datos
     await assertNoAxeViolations(page, 'Hoy (oscuro)');
     await maybeCapture(page, '01-hoy-oscuro.png');
 
-    // 2. Cambiar a modo claro y revisar contraste y layout
+    // 2. Cambiar a Pelis + 10 resultados y relanzar desde la barra fija superior
+    await page.getByRole('button', { name: 'Pelis', exact: true }).click();
+    await page.getByRole('button', { name: '10', exact: true }).click();
+    await searchRegion.getByRole('button', { name: 'Relanzar búsqueda' }).click();
+    await expect(page.getByRole('article')).toHaveCount(10);
+    await expect(searchRegion).toContainText('10 resultados');
+    await expect(searchRegion).toContainText('Pelis');
+
+    // Al hacer scroll abajo, el botón de relanzar búsqueda sigue visible en el viewport
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(searchRegion.getByRole('button', { name: 'Relanzar búsqueda' })).toBeInViewport();
+    await page.evaluate(() => window.scrollTo(0, 0));
+
+    // Cambiar a Pelis + Series y 20 resultados
+    await page.getByRole('button', { name: 'Pelis + Series', exact: true }).click();
+    await page.getByRole('button', { name: '20', exact: true }).click();
+    await searchRegion.getByRole('button', { name: 'Relanzar búsqueda' }).click();
+    await expect(page.getByRole('article')).toHaveCount(20);
+
+    // Volver a 3 resultados para capturas ordenadas
+    await page.getByRole('button', { name: '3', exact: true }).click();
+    await searchRegion.getByRole('button', { name: 'Relanzar búsqueda' }).click();
+    await expect(page.getByRole('article')).toHaveCount(3);
+
+    // 3. Cambiar a inglés y comprobar traducción + accesibilidad WCAG 2.2 AA
+    await page.getByRole('group', { name: 'Idioma de la interfaz' }).getByRole('button', { name: 'en' }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByRole('heading', { name: 'Your lineup for tonight' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Quick search and status bar' })).toContainText('Last search');
+    await assertNoAxeViolations(page, 'Today (English dark)');
+    await maybeCapture(page, '02b-hoy-ingles-oscuro.png');
+
+    // Volver a español
+    await page.getByRole('group', { name: 'Interface language' }).getByRole('button', { name: 'es' }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+
+    // 4. Cambiar a modo claro y revisar contraste y layout
     await page.getByRole('button', { name: 'Cambiar a modo claro' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.waitForTimeout(250);
@@ -47,9 +91,10 @@ test.describe('Cartelera — flujo funcional y accesibilidad WCAG 2.2 AA', () =>
     // Volver a oscuro para revisar las vistas secundarias
     await page.getByRole('button', { name: 'Cambiar a modo oscuro' }).click();
 
-    // 3. Vista En curso (estado vacío + añadir un título)
+    // 5. Vista En curso (estado vacío + añadir un título)
     await page.getByRole('button', { name: /^En curso/ }).click();
     await expect(page.getByRole('heading', { name: 'En curso y biblioteca local' })).toBeVisible();
+    await expect(searchRegion.getByRole('button', { name: 'Relanzar búsqueda' })).toBeVisible();
     await assertNoAxeViolations(page, 'En curso (vacío, oscuro)');
 
     await page.getByLabel('Título').fill('Serie de prueba');
@@ -58,26 +103,28 @@ test.describe('Cartelera — flujo funcional y accesibilidad WCAG 2.2 AA', () =>
     await assertNoAxeViolations(page, 'En curso (con datos, oscuro)');
     await maybeCapture(page, '03-en-curso-oscuro.png');
 
-    // 4. Vista Mi perfil
+    // 6. Vista Mi perfil
     await page.getByRole('button', { name: 'Mi perfil' }).click();
     await expect(page.getByRole('heading', { name: 'Mi perfil de gustos' })).toBeVisible();
     await assertNoAxeViolations(page, 'Mi perfil (oscuro)');
     await maybeCapture(page, '04-perfil-oscuro.png');
 
-    // 5. Vista Ajustes
+    // 7. Vista Ajustes
     await page.getByRole('button', { name: 'Ajustes' }).click();
     await expect(page.getByRole('heading', { name: 'Ajustes y claves API' })).toBeVisible();
     await assertNoAxeViolations(page, 'Ajustes (oscuro)');
     await maybeCapture(page, '05-ajustes-oscuro.png');
 
-    // Revisar también Ajustes en claro
     await page.getByRole('button', { name: 'Cambiar a modo claro' }).click();
     await assertNoAxeViolations(page, 'Ajustes (claro)');
     await maybeCapture(page, '05b-ajustes-claro.png');
   });
 
-  test('estado de error (token TMDB inválido) y vista móvil', async ({ page }) => {
+  test('aviso visible durante la búsqueda, estado de error (TMDB 401) y vista móvil', async ({
+    page,
+  }) => {
     await page.route('https://api.themoviedb.org/**', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 350));
       await route.fulfill({
         status: 401,
         contentType: 'application/json',
@@ -85,22 +132,31 @@ test.describe('Cartelera — flujo funcional y accesibilidad WCAG 2.2 AA', () =>
       });
     });
 
-    await page.emulateMedia({ colorScheme: 'dark' });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.getByRole('article')).toHaveCount(3);
+    await expect(
+      page.getByRole('region', { name: 'Barra de búsqueda rápida y estado' }).getByRole('button'),
+    ).toBeInViewport();
     await assertNoAxeViolations(page, 'Hoy móvil (oscuro)');
     await maybeCapture(page, '06-hoy-movil-oscuro.png');
 
-    // Introducir clave falsa para provocar estado de error accesible
+    // Introducir clave falsa y relanzar directamente desde la barra superior (estando en Ajustes)
     await page.getByRole('button', { name: 'Ajustes' }).click();
     await page.getByLabel('TMDB (Read Access Token o API Key)').fill('clave-invalida-de-prueba');
     await page.getByRole('button', { name: 'Guardar ajustes' }).click();
 
-    await page.getByRole('button', { name: 'Hoy' }).click();
-    await page.getByRole('button', { name: /Buscar otras 3 opciones|Elegir 3 opciones/ }).click();
+    const searchRegion = page.getByRole('region', { name: 'Barra de búsqueda rápida y estado' });
+    await searchRegion.getByRole('button', { name: 'Relanzar búsqueda' }).click();
 
+    // Comprobar aviso visible durante la búsqueda en curso
+    await expect(page.getByText('Realizando búsqueda…')).toBeVisible();
+    await expect(searchRegion).toContainText('Buscando en TMDB ES');
+
+    // Al fallar con 401, se muestra la alerta y el estado de la última búsqueda
     await expect(page.getByRole('alert')).toContainText('401');
+    await expect(searchRegion).toContainText('error al consultar el catálogo');
     await assertNoAxeViolations(page, 'Hoy con error (móvil oscuro)');
   });
 

@@ -1,12 +1,14 @@
 import {
   PLATFORMS,
-  TMDB_GENRES,
   TMDB_PROVIDER_TO_PLATFORM,
+  getTmdbGenreName,
   inferExcludedGenreIds,
   inferPreferredGenreIds,
 } from '../data/platforms';
+import { TRANSLATIONS } from '../i18n/translations';
 import type {
   CatalogItem,
+  Language,
   MediaType,
   PlatformId,
   SelectionPreferences,
@@ -78,15 +80,17 @@ async function tmdbFetch<T>(
   endpoint: string,
   params: Record<string, string>,
   tokenOrKey: string,
+  lang: Language = 'es',
   fetchImpl: typeof fetch = fetch,
 ): Promise<T> {
+  const t = TRANSLATIONS[lang].tmdb;
   const { url, headers } = buildTmdbRequest(endpoint, params, tokenOrKey);
   const response = await fetchImpl(url, { headers });
   if (!response.ok) {
     if (response.status === 401) {
-      throw new Error('La clave o token de TMDB no es válido (401). Revísalo en Ajustes.');
+      throw new Error(t.invalidToken401);
     }
-    throw new Error(`TMDB devolvió error HTTP ${response.status}.`);
+    throw new Error(t.httpError(response.status));
   }
   return (await response.json()) as T;
 }
@@ -94,11 +98,13 @@ async function tmdbFetch<T>(
 export async function verifyTmdbToken(
   tokenOrKey: string,
   fetchImpl: typeof fetch = fetch,
+  lang: Language = 'es',
 ): Promise<boolean> {
   const data = await tmdbFetch<{ success?: boolean }>(
     '/authentication',
     {},
     tokenOrKey,
+    lang,
     fetchImpl,
   );
   return data.success !== false;
@@ -137,12 +143,13 @@ export async function fetchTmdbCandidates(
   prefs: SelectionPreferences,
   excludedIds: Set<string>,
   fetchImpl: typeof fetch = fetch,
+  lang: Language = 'es',
 ): Promise<CatalogItem[]> {
+  const t = TRANSLATIONS[lang].tmdb;
+  const tmdbLanguage = lang === 'en' ? 'en-US' : 'es-ES';
   const providerIds = getProviderIdsForProfile(profile);
   if (providerIds.length === 0) {
-    throw new Error(
-      'Activa al menos una plataforma con catálogo en TMDB (Netflix, Prime Video, Filmin, SkyShowtime o HBO Max) en tu perfil.',
-    );
+    throw new Error(t.noPlatformActive);
   }
 
   const activePlatforms = new Set(profile.plataformas);
@@ -154,18 +161,28 @@ export async function fetchTmdbCandidates(
       ? 'vote_average.desc'
       : 'popularity.desc';
 
-  const shouldQueryMovies = prefs.timeBudget !== 'short';
-  const shouldQueryTv = true;
+  const shouldQueryMovies =
+    prefs.mediaFilter === 'movie' ||
+    (prefs.mediaFilter === 'all' && prefs.timeBudget !== 'short');
+  const shouldQueryTv = prefs.mediaFilter === 'tv' || prefs.mediaFilter === 'all';
+
+  const pagesPerType =
+    prefs.resultCount > 10
+      ? prefs.mediaFilter === 'all'
+        ? [1, 2]
+        : [1, 2, 3]
+      : prefs.resultCount > 6
+        ? [1, 2]
+        : [1];
 
   const baseParams: Record<string, string> = {
-    language: 'es-ES',
+    language: tmdbLanguage,
     watch_region: 'ES',
     with_watch_providers: providerQuery,
     with_watch_monetization_types: profile.excluirAlquilerCompra ? 'flatrate' : 'flatrate|free|ads',
     sort_by: sortBy,
     'vote_count.gte': prefs.mode === 'surprise' ? '80' : '150',
     'vote_average.gte': prefs.energy === 'dense' ? '7.2' : '6.6',
-    page: '1',
   };
 
   if (excludedGenres.length > 0) {
@@ -179,6 +196,8 @@ export async function fetchTmdbCandidates(
     if (prefs.timeBudget === 'medium') {
       movieParams['with_runtime.gte'] = '75';
       movieParams['with_runtime.lte'] = '125';
+    } else if (prefs.timeBudget === 'short') {
+      movieParams['with_runtime.lte'] = '95';
     }
     if (prefs.energy === 'unwind') {
       movieParams.with_genres = '35|80|53';
@@ -186,11 +205,17 @@ export async function fetchTmdbCandidates(
       movieParams.with_genres = preferredGenres.movie.join('|');
     }
 
-    requests.push(
-      tmdbFetch<TmdbDiscoverResponse>('/discover/movie', movieParams, tokenOrKey, fetchImpl).then(
-        (res) => ({ mediaType: 'movie' as const, results: res.results ?? [] }),
-      ),
-    );
+    for (const page of pagesPerType) {
+      requests.push(
+        tmdbFetch<TmdbDiscoverResponse>(
+          '/discover/movie',
+          { ...movieParams, page: String(page) },
+          tokenOrKey,
+          lang,
+          fetchImpl,
+        ).then((res) => ({ mediaType: 'movie' as const, results: res.results ?? [] })),
+      );
+    }
   }
 
   if (shouldQueryTv) {
@@ -204,11 +229,17 @@ export async function fetchTmdbCandidates(
       tvParams.with_genres = preferredGenres.tv.join('|');
     }
 
-    requests.push(
-      tmdbFetch<TmdbDiscoverResponse>('/discover/tv', tvParams, tokenOrKey, fetchImpl).then(
-        (res) => ({ mediaType: 'tv' as const, results: res.results ?? [] }),
-      ),
-    );
+    for (const page of pagesPerType) {
+      requests.push(
+        tmdbFetch<TmdbDiscoverResponse>(
+          '/discover/tv',
+          { ...tvParams, page: String(page) },
+          tokenOrKey,
+          lang,
+          fetchImpl,
+        ).then((res) => ({ mediaType: 'tv' as const, results: res.results ?? [] })),
+      );
+    }
   }
 
   // En modo Sorpréndeme o Cine denso, si Filmin está activo, hacemos una pasada dedicada a Filmin
@@ -218,17 +249,23 @@ export async function fetchTmdbCandidates(
       with_watch_providers: '63',
       'vote_count.gte': '40',
       'vote_average.gte': '7.1',
+      page: '1',
     };
+    const filminType: MediaType = shouldQueryMovies ? 'movie' : 'tv';
     requests.push(
-      tmdbFetch<TmdbDiscoverResponse>('/discover/movie', filminParams, tokenOrKey, fetchImpl).then(
-        (res) => ({ mediaType: 'movie' as const, results: res.results ?? [] }),
-      ),
+      tmdbFetch<TmdbDiscoverResponse>(
+        `/discover/${filminType}`,
+        filminParams,
+        tokenOrKey,
+        lang,
+        fetchImpl,
+      ).then((res) => ({ mediaType: filminType, results: res.results ?? [] })),
     );
   }
 
   const settled = await Promise.all(requests);
 
-  // Deduplicar y preseleccionar top 16 para verificar plataforma exacta y duración real en España
+  // Deduplicar y preseleccionar suficientes candidatos para cubrir hasta resultCount (hasta 20)
   const rawPool: Array<{ mediaType: MediaType; item: TmdbDiscoverItem }> = [];
   const seenKeys = new Set<string>();
 
@@ -242,64 +279,73 @@ export async function fetchTmdbCandidates(
     }
   }
 
-  const topToEnrich = rawPool.slice(0, 16);
+  const enrichLimit = Math.min(Math.max(prefs.resultCount + 12, 16), 36);
+  const topToEnrich = rawPool.slice(0, enrichLimit);
+  const enriched: Array<CatalogItem | null> = [];
 
-  const enriched = await Promise.all(
-    topToEnrich.map(async ({ mediaType, item }): Promise<CatalogItem | null> => {
-      try {
-        const detail = await tmdbFetch<TmdbDetailResponse>(
-          `/${mediaType}/${item.id}`,
-          { language: 'es-ES', append_to_response: 'watch/providers' },
-          tokenOrKey,
-          fetchImpl,
-        );
+  // Enriquecer en lotes de 10 para mantener velocidad sin saturar TMDB
+  const batchSize = 10;
+  for (let i = 0; i < topToEnrich.length; i += batchSize) {
+    const slice = topToEnrich.slice(i, i + batchSize);
+    const chunkResults = await Promise.all(
+      slice.map(async ({ mediaType, item }): Promise<CatalogItem | null> => {
+        try {
+          const detail = await tmdbFetch<TmdbDetailResponse>(
+            `/${mediaType}/${item.id}`,
+            { language: tmdbLanguage, append_to_response: 'watch/providers' },
+            tokenOrKey,
+            lang,
+            fetchImpl,
+          );
 
-        const platforms = mapFlatrateProviders(detail['watch/providers'], activePlatforms);
-        if (platforms.length === 0) return null;
+          const platforms = mapFlatrateProviders(detail['watch/providers'], activePlatforms);
+          if (platforms.length === 0) return null;
 
-        const runtimeMinutes =
-          mediaType === 'movie'
-            ? detail.runtime && detail.runtime > 0
-              ? detail.runtime
-              : 105
-            : detail.episode_run_time && detail.episode_run_time.length > 0
-              ? detail.episode_run_time[0]
-              : 45;
+          const runtimeMinutes =
+            mediaType === 'movie'
+              ? detail.runtime && detail.runtime > 0
+                ? detail.runtime
+                : 105
+              : detail.episode_run_time && detail.episode_run_time.length > 0
+                ? detail.episode_run_time[0]
+                : 45;
 
-        const seasonsCount = detail.number_of_seasons;
-        const runtimeLabel =
-          mediaType === 'movie'
-            ? `${runtimeMinutes} min`
-            : `${seasonsCount ?? 1} temp. · ~${runtimeMinutes} min/ep.`;
+          const seasonsCount = detail.number_of_seasons;
+          const runtimeLabel =
+            mediaType === 'movie'
+              ? `${runtimeMinutes} min`
+              : t.seasonShort(seasonsCount ?? 1, runtimeMinutes);
 
-        const genreIds = item.genre_ids ?? [];
-        const genres = genreIds
-          .map((gid) => TMDB_GENRES[gid])
-          .filter((name): name is string => Boolean(name));
+          const genreIds = item.genre_ids ?? [];
+          const genres = genreIds
+            .map((gid) => getTmdbGenreName(gid, lang))
+            .filter((name): name is string => Boolean(name));
 
-        return {
-          id: `tmdb-${mediaType}-${item.id}`,
-          tmdbId: item.id,
-          mediaType,
-          title: (item.title ?? item.name ?? 'Sin título').trim(),
-          year: extractYear(item.release_date ?? item.first_air_date),
-          platforms,
-          runtimeMinutes,
-          runtimeLabel,
-          seasonsCount,
-          genres,
-          genreIds,
-          voteAverage: item.vote_average ?? 0,
-          voteCount: item.vote_count ?? 0,
-          overview: item.overview?.trim() ?? '',
-          posterUrl: item.poster_path ? `${TMDB_POSTER_BASE}${item.poster_path}` : undefined,
-          source: 'tmdb',
-        };
-      } catch {
-        return null;
-      }
-    }),
-  );
+          return {
+            id: `tmdb-${mediaType}-${item.id}`,
+            tmdbId: item.id,
+            mediaType,
+            title: (item.title ?? item.name ?? t.untitled).trim(),
+            year: extractYear(item.release_date ?? item.first_air_date),
+            platforms,
+            runtimeMinutes,
+            runtimeLabel,
+            seasonsCount,
+            genres,
+            genreIds,
+            voteAverage: item.vote_average ?? 0,
+            voteCount: item.vote_count ?? 0,
+            overview: item.overview?.trim() ?? '',
+            posterUrl: item.poster_path ? `${TMDB_POSTER_BASE}${item.poster_path}` : undefined,
+            source: 'tmdb',
+          };
+        } catch {
+          return null;
+        }
+      }),
+    );
+    enriched.push(...chunkResults);
+  }
 
   return enriched.filter((item): item is CatalogItem => item !== null);
 }
@@ -317,13 +363,16 @@ export async function searchTmdbTitles(
   tokenOrKey: string,
   query: string,
   fetchImpl: typeof fetch = fetch,
+  lang: Language = 'es',
 ): Promise<TmdbSearchResult[]> {
+  const t = TRANSLATIONS[lang].tmdb;
   const clean = query.trim();
   if (!clean) return [];
   const data = await tmdbFetch<{ results?: Array<TmdbDiscoverItem & { media_type?: string }> }>(
     '/search/multi',
-    { language: 'es-ES', query: clean, include_adult: 'false' },
+    { language: lang === 'en' ? 'en-US' : 'es-ES', query: clean, include_adult: 'false' },
     tokenOrKey,
+    lang,
     fetchImpl,
   );
 
@@ -333,7 +382,7 @@ export async function searchTmdbTitles(
     .map((entry) => ({
       tmdbId: entry.id,
       mediaType: entry.media_type as MediaType,
-      title: (entry.title ?? entry.name ?? 'Sin título').trim(),
+      title: (entry.title ?? entry.name ?? t.untitled).trim(),
       year: extractYear(entry.release_date ?? entry.first_air_date),
       overview: entry.overview?.trim() ?? '',
       posterUrl: entry.poster_path ? `${TMDB_POSTER_BASE}${entry.poster_path}` : undefined,

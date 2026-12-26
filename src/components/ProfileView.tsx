@@ -2,9 +2,11 @@ import { Download, RotateCcw, Save, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { DEFAULT_PROFILE, normalizeProfile } from '../data/defaultProfile';
 import { PLATFORM_LIST } from '../data/platforms';
-import type { PlatformId, TasteProfile } from '../types';
+import { TRANSLATIONS } from '../i18n/translations';
+import type { Language, PlatformId, TasteProfile } from '../types';
 
 interface ProfileViewProps {
+  lang: Language;
   profile: TasteProfile;
   onSaveProfile: (next: TasteProfile) => void;
 }
@@ -16,7 +18,9 @@ function linesToArray(text: string): string[] {
     .filter(Boolean);
 }
 
-export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
+export function ProfileView({ lang, profile, onSaveProfile }: ProfileViewProps) {
+  const t = TRANSLATIONS[lang].profile;
+
   const [plataformas, setPlataformas] = useState<PlatformId[]>(profile.plataformas);
   const [generos, setGeneros] = useState(profile.generosPreferidos.join('\n'));
   const [peliculas, setPeliculas] = useState(profile.peliculasReferencia.join('\n'));
@@ -46,7 +50,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
       excluirAlquilerCompra: excluirAlquiler,
     });
     onSaveProfile(next);
-    setFeedback('Perfil guardado en este navegador.');
+    setFeedback(t.savedFeedback);
   }
 
   function handleExportJson() {
@@ -57,7 +61,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
     link.download = 'perfil_gustos.json';
     link.click();
     URL.revokeObjectURL(url);
-    setFeedback('Perfil exportado como perfil_gustos.json.');
+    setFeedback(t.exportedFeedback);
   }
 
   function handleImportFile(event: React.ChangeEvent<HTMLInputElement>) {
@@ -76,9 +80,9 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
         setLineasRojas(normalized.lineasRojas.join('\n'));
         setExcluirAlquiler(normalized.excluirAlquilerCompra);
         onSaveProfile(normalized);
-        setFeedback('Perfil importado y aplicado solo en este navegador.');
+        setFeedback(t.importedFeedback);
       } catch {
-        setFeedback('El archivo seleccionado no es un JSON de perfil válido.');
+        setFeedback(t.invalidJsonFeedback);
       }
     };
     reader.readAsText(file);
@@ -95,19 +99,15 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
     setLineasRojas(base.lineasRojas.join('\n'));
     setExcluirAlquiler(base.excluirAlquilerCompra);
     onSaveProfile(base);
-    setFeedback('Perfil restablecido a la plantilla genérica.');
+    setFeedback(t.resetFeedback);
   }
 
   return (
     <form onSubmit={handleSave} className="space-y-6 max-w-3xl">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-editorial text-2xl sm:text-3xl font-semibold">
-            Mi perfil de gustos
-          </h1>
-          <p className="text-sm text-[var(--muted)] mt-1">
-            Solo se guarda en tu navegador. Puedes importar tu archivo JSON privado o editarlo aquí.
-          </p>
+          <h1 className="font-editorial text-2xl sm:text-3xl font-semibold">{t.heading}</h1>
+          <p className="text-sm text-[var(--muted)] mt-1">{t.subtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -117,7 +117,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
             accept="application/json,.json"
             onChange={handleImportFile}
             className="sr-only"
-            aria-label="Importar archivo JSON de perfil"
+            aria-label={t.importAria}
           />
           <button
             type="button"
@@ -125,7 +125,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)] px-3 py-2 text-xs font-medium cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-            Importar JSON
+            {t.importBtn}
           </button>
           <button
             type="button"
@@ -133,7 +133,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)] px-3 py-2 text-xs font-medium cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            Exportar JSON
+            {t.exportBtn}
           </button>
         </div>
       </div>
@@ -149,13 +149,12 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
       )}
 
       <fieldset className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-        <legend className="text-base font-semibold px-1">
-          Plataformas activas (catálogo de España)
-        </legend>
+        <legend className="text-base font-semibold px-1">{t.platformsLegend}</legend>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {PLATFORM_LIST.map((platform) => {
             const checked = plataformas.includes(platform.id);
+            const platformNote = lang === 'en' ? platform.noteEn ?? platform.note : platform.note;
             return (
               <label
                 key={platform.id}
@@ -173,10 +172,8 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
                 />
                 <span className="text-sm">
                   <span className="font-medium block text-[var(--text)]">{platform.name}</span>
-                  {platform.note && (
-                    <span className="text-xs text-[var(--muted)] block mt-0.5">
-                      {platform.note}
-                    </span>
+                  {platformNote && (
+                    <span className="text-xs text-[var(--muted)] block mt-0.5">{platformNote}</span>
                   )}
                 </span>
               </label>
@@ -191,14 +188,14 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
             onChange={(e) => setExcluirAlquiler(e.target.checked)}
             className="h-4 w-4 accent-[var(--accent)]"
           />
-          Excluir títulos de alquiler o compra adicional (solo tarifa plana incluida)
+          {t.excludeRentBuy}
         </label>
       </fieldset>
 
       <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4">
         <div className="space-y-1.5">
           <label htmlFor="profile-genres" className="block text-sm font-semibold">
-            Géneros preferidos (uno por línea)
+            {t.genresLabel}
           </label>
           <textarea
             id="profile-genres"
@@ -212,7 +209,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <label htmlFor="profile-movies" className="block text-sm font-semibold">
-              Películas de referencia (una por línea)
+              {t.moviesLabel}
             </label>
             <textarea
               id="profile-movies"
@@ -225,7 +222,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
 
           <div className="space-y-1.5">
             <label htmlFor="profile-series" className="block text-sm font-semibold">
-              Series de referencia (una por línea)
+              {t.seriesLabel}
             </label>
             <textarea
               id="profile-series"
@@ -239,7 +236,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
 
         <div className="space-y-1.5">
           <label htmlFor="profile-values" className="block text-sm font-semibold">
-            Qué valoras en una obra
+            {t.valuesLabel}
           </label>
           <textarea
             id="profile-values"
@@ -252,7 +249,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
 
         <div className="space-y-1.5">
           <label htmlFor="profile-redlines" className="block text-sm font-semibold">
-            Líneas rojas a evitar siempre (una por línea)
+            {t.redLinesLabel}
           </label>
           <textarea
             id="profile-redlines"
@@ -271,7 +268,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
           className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--danger)] px-3.5 py-2 text-sm text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
         >
           <RotateCcw className="h-4 w-4" aria-hidden="true" />
-          Restablecer plantilla
+          {t.resetBtn}
         </button>
 
         <button
@@ -279,7 +276,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
           className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] px-5 py-2.5 text-sm font-semibold cursor-pointer"
         >
           <Save className="h-4 w-4" aria-hidden="true" />
-          Guardar perfil
+          {t.saveBtn}
         </button>
       </div>
     </form>
