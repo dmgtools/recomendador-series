@@ -37,15 +37,16 @@ const LEGACY_RETIRED_MODELS = new Set([
 ]);
 
 const PREFERRED_MODEL_ORDER = [
-  'gemini-flash-latest',
   'gemini-3.5-flash-lite',
+  'gemini-2.5-flash-lite',
+  'gemini-flash-lite-latest',
   'gemini-3.8-flash',
   'gemini-4-hydrogen',
   'gemini-helium',
+  'gemini-flash-latest',
   'gemini-4-neon',
-  'gemini-4-carbon',
   'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
+  'gemini-4-carbon',
 ];
 
 const SAFE_GEMINI_MODEL_RE = /^gemini-[a-z0-9][a-z0-9._-]{1,63}$/;
@@ -130,28 +131,44 @@ export function resolveSafeModelName(model: string): string {
 function modelPriorityScore(modelId: string): number {
   const exactIndex = PREFERRED_MODEL_ORDER.indexOf(modelId);
   if (exactIndex !== -1) return exactIndex;
-  if (modelId.includes('flash') && !modelId.includes('exp')) return 100;
-  if (modelId.includes('hydrogen') || modelId.includes('helium')) return 110;
+  if (modelId.includes('flash-lite') && !modelId.includes('exp') && !modelId.includes('preview')) {
+    return 50;
+  }
+  if (modelId.includes('flash-lite')) return 60;
+  if (
+    modelId.includes('flash') &&
+    !modelId.includes('exp') &&
+    !modelId.includes('preview') &&
+    !modelId.includes('latest')
+  ) {
+    return 70;
+  }
+  if (modelId.includes('hydrogen') || modelId.includes('helium')) return 85;
+  if (modelId.includes('flash')) return 100;
   if (modelId.includes('neon') || modelId.includes('pro')) return 120;
-  if (modelId.includes('flash')) return 130;
   return 200;
+}
+
+export function rankFallbackModels(
+  models: GeminiModelOption[],
+  excludeModel?: string,
+): string[] {
+  const excluded = excludeModel?.trim().toLowerCase();
+  const eligible = models.filter((m) => m.id !== excluded && isSafeGeminiModelId(m.id));
+  return [...eligible]
+    .sort((a, b) => {
+      const scoreDiff = modelPriorityScore(a.id) - modelPriorityScore(b.id);
+      if (scoreDiff !== 0) return scoreDiff;
+      return a.id.localeCompare(b.id);
+    })
+    .map((m) => m.id);
 }
 
 export function pickBestAvailableModel(
   models: GeminiModelOption[],
   excludeModel?: string,
 ): string | null {
-  const excluded = excludeModel?.trim().toLowerCase();
-  const eligible = models.filter((m) => m.id !== excluded && isSafeGeminiModelId(m.id));
-  if (eligible.length === 0) return null;
-
-  const sorted = [...eligible].sort((a, b) => {
-    const scoreDiff = modelPriorityScore(a.id) - modelPriorityScore(b.id);
-    if (scoreDiff !== 0) return scoreDiff;
-    return a.id.localeCompare(b.id);
-  });
-
-  return sorted[0].id;
+  return rankFallbackModels(models, excludeModel)[0] ?? null;
 }
 
 export async function listAvailableGeminiModels(
@@ -285,13 +302,15 @@ export async function rankWithGemini(
     fetchImpl,
   );
 
-  // Si el modelo configurado devuelve 404 (retirado o no habilitado para esta clave),
-  // descubrimos automáticamente los modelos disponibles y reintentamos una vez.
-  if (response.status === 404) {
+  // Si el modelo devuelve 404 (retirado/no habilitado), 503 (saturado) o 429 (cuota agotada en ese modelo),
+  // descubrimos modelos activos de la clave y probamos hasta 3 alternativas antes de caer al motor local.
+  const initialStatus = response.status;
+  if (initialStatus === 404 || initialStatus === 503 || initialStatus === 429) {
     try {
       const available = await listAvailableGeminiModels(apiKey, fetchImpl);
-      const fallbackModel = pickBestAvailableModel(available, activeModel);
-      if (fallbackModel) {
+      const fallbackCandidates = rankFallbackModels(available, activeModel).slice(0, 3);
+
+      for (const fallbackModel of fallbackCandidates) {
         activeModel = fallbackModel;
         response = await callGenerateContent(
           apiKey,
@@ -300,12 +319,22 @@ export async function rankWithGemini(
           userPrompt,
           fetchImpl,
         );
+
         if (response.ok) {
-          onModelResolved?.(activeModel);
+          // Persistimos el nuevo modelo si el original no existía (404) o era legacy
+          if (initialStatus === 404 || isLegacyRetiredModel(model)) {
+            onModelResolved?.(activeModel);
+          }
+          break;
+        }
+
+        // Si el error es de clave inválida, detenemos los reintentos inmediatamente
+        if (response.status === 400 || response.status === 401 || response.status === 403) {
+          break;
         }
       }
     } catch {
-      // Mantenemos el manejo de error 404 original si falla el descubrimiento
+      // Mantenemos el manejo del error original si falla el descubrimiento
     }
   } else if (response.ok && activeModel !== model.trim().toLowerCase()) {
     onModelResolved?.(activeModel);
@@ -322,6 +351,11 @@ export async function rankWithGemini(
     }
     if (response.status === 429) {
       throw new Error('Has alcanzado el límite temporal de peticiones de Gemini API (HTTP 429).');
+    }
+    if (response.status === 503) {
+      throw new Error(
+        'Los servidores de Gemini están temporalmente saturados (HTTP 503). Prueba de nuevo en unos segundos o elige otro modelo en Ajustes.',
+      );
     }
     throw new Error(`Gemini API devolvió error HTTP ${response.status}.`);
   }

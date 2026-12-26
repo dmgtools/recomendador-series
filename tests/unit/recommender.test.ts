@@ -196,6 +196,86 @@ describe('recommender — selección local y respaldo seguro', () => {
     expect(seenUrls.some((u) => u.includes('/v1beta/models?pageSize=100'))).toBe(true);
   });
 
+  it('conmuta automáticamente a un modelo alternativo ante HTTP 503 por saturación', async () => {
+    const validIds = DEMO_CATALOG.filter(
+      (item) => item.runtimeMinutes >= 50 && item.runtimeMinutes <= 135,
+    )
+      .slice(0, 3)
+      .map((item) => item.id);
+    const triedModels: string[] = [];
+
+    const fakeFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes('/gemini-flash-latest:generateContent')) {
+        triedModels.push('gemini-flash-latest');
+        return new Response(JSON.stringify({ error: { message: 'Overloaded' } }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('/v1beta/models?pageSize=100')) {
+        return new Response(
+          JSON.stringify({
+            models: [
+              {
+                name: 'models/gemini-3.5-flash-lite',
+                supportedGenerationMethods: ['generateContent'],
+              },
+              {
+                name: 'models/gemini-3.8-flash',
+                supportedGenerationMethods: ['generateContent'],
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/gemini-3.5-flash-lite:generateContent')) {
+        triedModels.push('gemini-3.5-flash-lite');
+        return new Response(JSON.stringify({ error: { message: 'Still busy' } }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('/gemini-3.8-flash:generateContent')) {
+        triedModels.push('gemini-3.8-flash');
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        recommendations: [
+                          { candidateId: validIds[0], slot: 'primary', reason: 'Directa.' },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    };
+
+    const result = await getRecommendations(
+      DEFAULT_PROFILE,
+      { ...DEFAULT_SETTINGS, geminiApiKey: 'test-key-not-real', geminiModel: 'gemini-flash-latest' },
+      DEFAULT_LIBRARY,
+      PREFS,
+      fakeFetch,
+    );
+
+    expect(result.engine).toBe('gemini');
+    expect(result.recommendations).toHaveLength(1);
+    expect(triedModels).toEqual(['gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.8-flash']);
+  });
+
   it('bloquea nombres de modelo inseguros o incompatibles en resolveSafeModelName', () => {
     expect(resolveSafeModelName('../other/endpoint?key=1')).toBe(DEFAULT_GEMINI_MODEL);
     expect(resolveSafeModelName('gemini-embedding-001')).toBe(DEFAULT_GEMINI_MODEL);
