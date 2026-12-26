@@ -73,6 +73,7 @@ test.describe('Cartelera — flujo funcional y accesibilidad WCAG 2.2 AA', () =>
     // Revisar también Ajustes en claro
     await page.getByRole('button', { name: 'Cambiar a modo claro' }).click();
     await assertNoAxeViolations(page, 'Ajustes (claro)');
+    await maybeCapture(page, '05b-ajustes-claro.png');
   });
 
   test('estado de error (token TMDB inválido) y vista móvil', async ({ page }) => {

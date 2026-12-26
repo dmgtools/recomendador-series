@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PROFILE } from '../../src/data/defaultProfile';
 import { DEMO_CATALOG } from '../../src/data/demoCatalog';
+import {
+  DEFAULT_GEMINI_MODEL,
+  resolveSafeModelName,
+} from '../../src/services/gemini';
 import { getRecommendations, rankLocally } from '../../src/services/recommender';
 import { DEFAULT_LIBRARY, DEFAULT_SETTINGS } from '../../src/services/storage';
 import type { LibraryState, SelectionPreferences } from '../../src/types';
@@ -102,5 +106,100 @@ describe('recommender — selección local y respaldo seguro', () => {
     expect(result.engine).toBe('local');
     expect(result.recommendations).toHaveLength(3);
     expect(result.notice).toContain('selección local');
+  });
+
+  it('recupera automáticamente ante HTTP 404 descubriendo modelos activos y filtra partes thought', async () => {
+    const validIds = DEMO_CATALOG.filter(
+      (item) => item.runtimeMinutes >= 50 && item.runtimeMinutes <= 135,
+    )
+      .slice(0, 3)
+      .map((item) => item.id);
+    const seenUrls: string[] = [];
+    let resolvedModel = '';
+
+    const fakeFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      seenUrls.push(url);
+      const headers = new Headers(init?.headers);
+      expect(headers.get('x-goog-api-key')).toBe('test-key-not-real');
+      expect(url).not.toContain('test-key-not-real');
+
+      if (url.includes('/gemini-flash-latest:generateContent')) {
+        return new Response(JSON.stringify({ error: { message: 'Model not found' } }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (url.includes('/v1beta/models?pageSize=100')) {
+        return new Response(
+          JSON.stringify({
+            models: [
+              {
+                name: 'models/gemini-embedding-001',
+                displayName: 'Embedding',
+                supportedGenerationMethods: ['embedContent', 'generateContent'],
+              },
+              {
+                name: 'models/gemini-3.5-flash-lite',
+                displayName: 'Gemini 3.5 Flash-Lite',
+                supportedGenerationMethods: ['generateContent'],
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      if (url.includes('/gemini-3.5-flash-lite:generateContent')) {
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    { thought: true, text: 'Razonamiento interno del modelo' },
+                    {
+                      text: JSON.stringify({
+                        recommendations: [
+                          { candidateId: validIds[0], slot: 'primary', reason: 'Encaje directo.' },
+                          { candidateId: validIds[1], slot: 'alternative', reason: 'Buena alternativa.' },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      return new Response('Not found', { status: 404 });
+    };
+
+    const result = await getRecommendations(
+      DEFAULT_PROFILE,
+      { ...DEFAULT_SETTINGS, geminiApiKey: 'test-key-not-real', geminiModel: 'gemini-2.5-flash' },
+      DEFAULT_LIBRARY,
+      PREFS,
+      fakeFetch,
+      (model) => {
+        resolvedModel = model;
+      },
+    );
+
+    expect(result.engine).toBe('gemini');
+    expect(result.recommendations).toHaveLength(2);
+    expect(resolvedModel).toBe('gemini-3.5-flash-lite');
+    expect(seenUrls.some((u) => u.includes('/v1beta/models?pageSize=100'))).toBe(true);
+  });
+
+  it('bloquea nombres de modelo inseguros o incompatibles en resolveSafeModelName', () => {
+    expect(resolveSafeModelName('../other/endpoint?key=1')).toBe(DEFAULT_GEMINI_MODEL);
+    expect(resolveSafeModelName('gemini-embedding-001')).toBe(DEFAULT_GEMINI_MODEL);
+    expect(resolveSafeModelName('imagen-3.0-generate')).toBe(DEFAULT_GEMINI_MODEL);
+    expect(resolveSafeModelName('gemini-3.5-flash-lite')).toBe('gemini-3.5-flash-lite');
   });
 });

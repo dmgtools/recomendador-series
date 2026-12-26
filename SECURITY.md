@@ -12,7 +12,7 @@ Este documento describe el modelo de seguridad de **Cartelera** (`dmgtools`), la
 - **Comunicación directa con las APIs**:
   - **TMDB** (`https://api.themoviedb.org/3`): los tokens v4 se envían en la cabecera `Authorization: Bearer` y las claves v3 en el parámetro `api_key`.
   - **Google Gemini API** (`https://generativelanguage.googleapis.com/v1beta/models`): la clave se envía exclusivamente en la cabecera HTTP `x-goog-api-key`, nunca en la URL ni dentro del contenido del prompt.
-- **Lista blanca de modelos**: `resolveSafeModelName` (`src/services/gemini.ts`) solo permite los modelos autorizados (`gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-2.5-pro`, `gemini-2.0-flash`) y revierte a `gemini-2.5-flash` ante cualquier otro identificador.
+- **Validación estricta de modelos**: `resolveSafeModelName` y `listAvailableGeminiModels` (`src/services/gemini.ts`) restringen los identificadores al patrón seguro `^gemini-[a-z0-9][a-z0-9._-]{1,63}$`, descartan modelos ajenos a generación de texto (`embedding`, `imagen`, `veo`, `tts`, etc.) y revierten a `gemini-flash-latest` ante cualquier valor no válido. La clave viaja siempre en la cabecera `x-goog-api-key`, también al consultar `/v1beta/models`.
 - **Sin caché de APIs externas en el Service Worker**: `public/sw.js` ignora explícitamente cualquier petición cuyo origen no coincida con el de la aplicación (`url.origin !== self.location.origin`), evitando cachear respuestas o cabeceras dirigidas a TMDB o Google Gemini.
 - **Sin secretos en el repositorio**: el perfil por defecto es genérico y los despliegues de GitHub Pages no contienen claves ni datos personales.
 

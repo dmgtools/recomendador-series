@@ -1,5 +1,11 @@
 import { CheckCircle2, KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import {
+  PRESET_GEMINI_MODELS,
+  listAvailableGeminiModels,
+  pickBestAvailableModel,
+  type GeminiModelOption,
+} from '../services/gemini';
 import { verifyTmdbToken } from '../services/tmdb';
 import type { ApiSettings } from '../types';
 
@@ -17,8 +23,16 @@ export function SettingsView({
   const [tmdbToken, setTmdbToken] = useState(settings.tmdbToken);
   const [geminiApiKey, setGeminiApiKey] = useState(settings.geminiApiKey);
   const [geminiModel, setGeminiModel] = useState(settings.geminiModel);
+  const [discoveredModels, setDiscoveredModels] = useState<GeminiModelOption[] | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [testingTmdb, setTestingTmdb] = useState(false);
+  const [testingGemini, setTestingGemini] = useState(false);
+
+  const modelOptions = useMemo(() => {
+    const base = discoveredModels && discoveredModels.length > 0 ? discoveredModels : PRESET_GEMINI_MODELS;
+    if (base.some((m) => m.id === geminiModel)) return base;
+    return [{ id: geminiModel, label: `${geminiModel} (actual)` }, ...base];
+  }, [discoveredModels, geminiModel]);
 
   function handleSave(event: React.FormEvent) {
     event.preventDefault();
@@ -51,9 +65,45 @@ export function SettingsView({
     }
   }
 
+  async function handleTestGemini() {
+    if (!geminiApiKey.trim()) {
+      setStatusMessage('Introduce primero una Gemini API Key.');
+      return;
+    }
+    setTestingGemini(true);
+    setStatusMessage(null);
+    try {
+      const models = await listAvailableGeminiModels(geminiApiKey);
+      if (models.length === 0) {
+        setStatusMessage(
+          'La clave de Gemini respondió, pero no se encontraron modelos compatibles con generateContent.',
+        );
+        return;
+      }
+      setDiscoveredModels(models);
+      const currentSupported = models.some((m) => m.id === geminiModel);
+      const nextModel = currentSupported
+        ? geminiModel
+        : (pickBestAvailableModel(models) ?? models[0].id);
+      if (!currentSupported) {
+        setGeminiModel(nextModel);
+      }
+      setStatusMessage(
+        `Conexión con Gemini verificada (${models.length} modelos disponibles). Modelo seleccionado: ${nextModel}. Pulsa «Guardar ajustes» para aplicar.`,
+      );
+    } catch (error) {
+      setStatusMessage(
+        error instanceof Error ? error.message : 'No se pudo conectar con Gemini API.',
+      );
+    } finally {
+      setTestingGemini(false);
+    }
+  }
+
   function handleClear() {
     setTmdbToken('');
     setGeminiApiKey('');
+    setDiscoveredModels(null);
     onClearKeys();
     setStatusMessage('Claves eliminadas de este navegador.');
   }
@@ -160,10 +210,21 @@ export function SettingsView({
             placeholder="AIza..."
             className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
           />
-          <p className="text-xs text-[var(--muted)]">
-            Si la dejas vacía, la app elige y explica las 3 mejores opciones con el motor local
-            determinista sin coste ni peticiones a Google.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-[var(--muted)]">
+              Si la dejas vacía, la app elige y explica las 3 mejores opciones con el motor local
+              determinista sin coste ni peticiones a Google.
+            </p>
+            <button
+              type="button"
+              onClick={handleTestGemini}
+              disabled={testingGemini || !geminiApiKey.trim()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--accent)] px-3 py-1.5 text-xs font-medium cursor-pointer disabled:opacity-50"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {testingGemini ? 'Probando…' : 'Probar conexión'}
+            </button>
+          </div>
         </div>
 
         <div className="space-y-1.5">
@@ -174,12 +235,19 @@ export function SettingsView({
             id="gemini-model"
             value={geminiModel}
             onChange={(e) => setGeminiModel(e.target.value)}
-            className="w-full sm:w-72 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
+            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
           >
-            <option value="gemini-2.5-flash">gemini-2.5-flash (equilibrado)</option>
-            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (más rápido)</option>
-            <option value="gemini-2.5-pro">gemini-2.5-pro (criterio más fino)</option>
+            {modelOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
           </select>
+          <p className="text-xs text-[var(--muted)]">
+            {discoveredModels
+              ? `Mostrando ${discoveredModels.length} modelos compatibles habilitados para tu clave.`
+              : 'Si el modelo seleccionado cambia en Google AI Studio, la app detectará automáticamente uno compatible de tu cuenta.'}
+          </p>
         </div>
       </div>
 

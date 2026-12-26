@@ -192,6 +192,7 @@ export async function getRecommendations(
   library: LibraryState,
   prefs: SelectionPreferences,
   fetchImpl: typeof fetch = fetch,
+  onModelResolved?: (resolvedModel: string) => void,
 ): Promise<RecommendationResult> {
   const excludedIds = new Set<string>([
     ...library.watchedIds,
@@ -286,6 +287,7 @@ export async function getRecommendations(
         preRanked,
         prefs,
         fetchImpl,
+        onModelResolved,
       );
       return {
         recommendations: geminiPicks,

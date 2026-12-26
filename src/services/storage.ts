@@ -1,5 +1,12 @@
 import { DEFAULT_PROFILE, normalizeProfile } from '../data/defaultProfile';
 import type { ApiSettings, LibraryState, TasteProfile, ThemePreference } from '../types';
+import {
+  DEFAULT_GEMINI_MODEL,
+  isLegacyRetiredModel,
+  resolveSafeModelName,
+} from './gemini';
+
+export { DEFAULT_GEMINI_MODEL };
 
 const KEYS = {
   profile: 'cartelera.profile.v1',
@@ -7,8 +14,6 @@ const KEYS = {
   library: 'cartelera.library.v1',
   theme: 'cartelera.theme.v1',
 } as const;
-
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 
 export const DEFAULT_SETTINGS: ApiSettings = {
   tmdbToken: '',
@@ -55,21 +60,27 @@ export function loadSettings(): ApiSettings {
   const parsed = safeReadJson(KEYS.settings);
   if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_SETTINGS };
   const obj = parsed as Record<string, unknown>;
+  const rawModel = typeof obj.geminiModel === 'string' ? obj.geminiModel.trim() : '';
+  const migratedModel =
+    !rawModel || isLegacyRetiredModel(rawModel)
+      ? DEFAULT_GEMINI_MODEL
+      : resolveSafeModelName(rawModel);
+
   return {
     tmdbToken: typeof obj.tmdbToken === 'string' ? obj.tmdbToken.trim() : '',
     geminiApiKey: typeof obj.geminiApiKey === 'string' ? obj.geminiApiKey.trim() : '',
-    geminiModel:
-      typeof obj.geminiModel === 'string' && obj.geminiModel.trim()
-        ? obj.geminiModel.trim()
-        : DEFAULT_GEMINI_MODEL,
+    geminiModel: migratedModel,
   };
 }
 
 export function saveSettings(settings: ApiSettings): boolean {
+  const safeModel = settings.geminiModel.trim()
+    ? resolveSafeModelName(settings.geminiModel)
+    : DEFAULT_GEMINI_MODEL;
   return safeWriteJson(KEYS.settings, {
     tmdbToken: settings.tmdbToken.trim(),
     geminiApiKey: settings.geminiApiKey.trim(),
-    geminiModel: settings.geminiModel.trim() || DEFAULT_GEMINI_MODEL,
+    geminiModel: safeModel,
   });
 }
 

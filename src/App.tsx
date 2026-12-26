@@ -90,6 +90,15 @@ export default function App() {
           currentSettings,
           currentLibrary,
           currentPrefs,
+          fetch,
+          (resolvedModel) => {
+            setSettings((prev) => {
+              if (prev.geminiModel === resolvedModel) return prev;
+              const updated = { ...prev, geminiModel: resolvedModel };
+              saveSettings(updated);
+              return updated;
+            });
+          },
         );
         setResult(res);
       } catch (err) {

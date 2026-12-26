@@ -42,7 +42,7 @@ Todas las claves y preferencias se guardan **exclusivamente en el `localStorage`
 ### 2. Afinado opcional con Google Gemini API
 
 1. Entra en [Google AI Studio](https://aistudio.google.com/apikey) y crea una API Key.
-2. En **Ajustes**, pega la clave, elige el modelo (`gemini-2.5-flash`, `gemini-2.5-flash-lite` o `gemini-2.5-pro`) y guarda.
+2. En **Ajustes**, pega la clave, pulsa **Probar conexión** (para cargar los modelos activos de tu cuenta) y guarda. Si el modelo por defecto (`gemini-flash-latest`) cambia en Google AI Studio, la app detecta automáticamente uno compatible.
 
 > 💡 **Consejo**
 >
