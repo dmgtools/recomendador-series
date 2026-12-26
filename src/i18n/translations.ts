@@ -60,9 +60,13 @@ export interface Translations {
   toast: {
     addedWatching: (title: string) => string;
     openedAndWatching: (title: string, platform: string) => string;
-    savedLater: (title: string) => string;
     markedWatched: (title: string) => string;
     restoredWatched: (title: string) => string;
+    rated: (title: string, rating: number) => string;
+    ratedAndAddedRef: (title: string, rating: number, mediaType: 'movie' | 'tv') => string;
+    markedFavorite: (title: string, mediaType: 'movie' | 'tv') => string;
+    hated: (title: string) => string;
+    undidHate: (title: string) => string;
     dismissed: (title: string) => string;
     restored: (title: string) => string;
     finished: (title: string) => string;
@@ -99,11 +103,17 @@ export interface Translations {
     watchNowTitle: (platform: string) => string;
     markWatched: string;
     markWatchedTitle: string;
-    saveLater: string;
-    saveLaterTitle: string;
-    saved: string;
     dismiss: string;
     dismissTitle: string;
+    hateIt: string;
+    hateItTitle: string;
+    ratingLabel: string;
+    ratingAria: (title: string) => string;
+    ratingValueText: (rating: number) => string;
+    unrated: string;
+    favoriteBtn: string;
+    favoriteActive: string;
+    favoriteTitle: (mediaType: 'movie' | 'tv') => string;
     posterAlt: (title: string) => string;
     catalogFallback: string;
   };
@@ -271,9 +281,20 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       addedWatching: (title) => `«${title}» añadida a tu lista En curso.`,
       openedAndWatching: (title, platform) =>
         `«${title}» abierta en ${platform} y añadida a En curso.`,
-      savedLater: (title) => `«${title}» guardada para otro día.`,
       markedWatched: (title) => `«${title}» marcada como ya vista.`,
       restoredWatched: (title) => `«${title}» quitada de Ya vistas.`,
+      rated: (title, rating) => `«${title}» valorada con ${rating.toString().replace('.', ',')} ★.`,
+      ratedAndAddedRef: (title, rating, mediaType) =>
+        `«${title}» valorada con ${rating.toString().replace('.', ',')} ★ y guardada en ${
+          mediaType === 'movie' ? 'Películas de referencia' : 'Series de referencia'
+        }.`,
+      markedFavorite: (title, mediaType) =>
+        `«${title}» marcada como ¡Favorita! (5 ★) y guardada en ${
+          mediaType === 'movie' ? 'Películas de referencia' : 'Series de referencia'
+        }.`,
+      hated: (title) =>
+        `«${title}» marcada con 0 ★ y añadida a tus Líneas rojas a evitar.`,
+      undidHate: (title) => `«${title}» retirada de Líneas rojas y restaurada.`,
       dismissed: (title) => `«${title}» marcada como «No me interesa» (no volverá a salir).`,
       restored: (title) => `«${title}» restaurada al catálogo.`,
       finished: (title) => `«${title}» marcada como terminada.`,
@@ -322,13 +343,22 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       watchNow: 'Ver ahora',
       watchNowTitle: (platform) =>
         `Abre ${platform} en una pestaña nueva y añade el título a «En curso»`,
-      markWatched: 'Marcar como vista',
+      markWatched: 'Ya vista',
       markWatchedTitle: 'Marca este título como ya visto para que no vuelva a recomendarse',
-      saveLater: 'Para luego',
-      saveLaterTitle: 'Guarda este título en tu lista «Para luego»',
-      saved: 'Guardada',
       dismiss: 'No me interesa',
       dismissTitle: 'Oculta este título permanentemente porque no encaja contigo',
+      hateIt: '¡La odio!',
+      hateItTitle: 'Asigna 0 estrellas y añade este título a tus Líneas rojas a evitar',
+      ratingLabel: 'Tu valoración',
+      ratingAria: (title) => `Valoración en estrellas para ${title}`,
+      ratingValueText: (rating) => `${rating.toString().replace('.', ',')} de 5 estrellas`,
+      unrated: 'Sin valorar',
+      favoriteBtn: '¡Favorita!',
+      favoriteActive: '¡Favorita! (5 ★)',
+      favoriteTitle: (mediaType) =>
+        `Asigna 5 estrellas y añade a ${
+          mediaType === 'movie' ? 'Películas de referencia' : 'Series de referencia'
+        }`,
       posterAlt: (title) => `Cartel de ${title}`,
       catalogFallback: 'Catálogo ES',
     },
@@ -515,9 +545,19 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       addedWatching: (title) => `“${title}” added to your Watching list.`,
       openedAndWatching: (title, platform) =>
         `“${title}” opened on ${platform} and added to Watching.`,
-      savedLater: (title) => `“${title}” saved for later.`,
       markedWatched: (title) => `“${title}” marked as watched.`,
       restoredWatched: (title) => `“${title}” removed from Watched.`,
+      rated: (title, rating) => `“${title}” rated ${rating} ★.`,
+      ratedAndAddedRef: (title, rating, mediaType) =>
+        `“${title}” rated ${rating} ★ and saved to ${
+          mediaType === 'movie' ? 'Reference movies' : 'Reference series'
+        }.`,
+      markedFavorite: (title, mediaType) =>
+        `“${title}” marked as Favorite! (5 ★) and saved to ${
+          mediaType === 'movie' ? 'Reference movies' : 'Reference series'
+        }.`,
+      hated: (title) => `“${title}” rated 0 ★ and added to your Red lines to avoid.`,
+      undidHate: (title) => `“${title}” removed from Red lines and restored.`,
       dismissed: (title) => `“${title}” marked as “Not interested” (won’t be shown again).`,
       restored: (title) => `“${title}” restored to the catalog.`,
       finished: (title) => `“${title}” marked as finished.`,
@@ -566,13 +606,22 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       watchNow: 'Watch now',
       watchNowTitle: (platform) =>
         `Opens ${platform} in a new tab and adds this title to “Watching”`,
-      markWatched: 'Mark as watched',
+      markWatched: 'Watched',
       markWatchedTitle: 'Marks this title as watched so it will not be recommended again',
-      saveLater: 'Save for later',
-      saveLaterTitle: 'Saves this title to your “Save for later” list',
-      saved: 'Saved',
       dismiss: 'Not interested',
       dismissTitle: 'Permanently hides this title because it does not match your taste',
+      hateIt: 'I hate it!',
+      hateItTitle: 'Sets 0 stars and adds this title to your Red lines to avoid',
+      ratingLabel: 'Your rating',
+      ratingAria: (title) => `Star rating for ${title}`,
+      ratingValueText: (rating) => `${rating} out of 5 stars`,
+      unrated: 'Unrated',
+      favoriteBtn: 'Favorite!',
+      favoriteActive: 'Favorite! (5 ★)',
+      favoriteTitle: (mediaType) =>
+        `Sets 5 stars and saves to ${
+          mediaType === 'movie' ? 'Reference movies' : 'Reference series'
+        }`,
       posterAlt: (title) => `Poster for ${title}`,
       catalogFallback: 'ES Catalog',
     },

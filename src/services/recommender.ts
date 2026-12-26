@@ -51,10 +51,39 @@ function matchesTimeBudget(item: CatalogItem, timeBudget: SelectionPreferences['
   return item.runtimeMinutes >= 50 && item.runtimeMinutes <= 135;
 }
 
+function normalizeTitleKey(raw: string): string {
+  return raw
+    .replace(/\(\d{4}\)/g, '')
+    .toLowerCase()
+    .replace(/[^a-záéíóúñü0-9]+/g, ' ')
+    .trim();
+}
+
+function buildGenrePreferenceWeights(library: LibraryState): Map<number, number> {
+  const weights = new Map<number, number>();
+  for (const [id, rating] of Object.entries(library.ratings)) {
+    const meta = library.ratingMeta[id];
+    if (!meta || !Array.isArray(meta.genreIds)) continue;
+
+    let delta = 0;
+    if (rating >= 5) delta = 7;
+    else if (rating >= 4) delta = 4;
+    else if (rating === 0) delta = -6;
+
+    if (delta === 0) continue;
+    for (const gid of meta.genreIds) {
+      const current = weights.get(gid) ?? 0;
+      weights.set(gid, Math.max(-18, Math.min(24, current + delta)));
+    }
+  }
+  return weights;
+}
+
 function scoreCandidateLocally(
   item: CatalogItem,
   profile: TasteProfile,
   prefs: SelectionPreferences,
+  learnedGenreWeights?: Map<number, number>,
 ): number {
   let score = item.voteAverage * 10;
 
@@ -62,6 +91,21 @@ function scoreCandidateLocally(
   const targetGenres = item.mediaType === 'movie' ? preferred.movie : preferred.tv;
   for (const gid of item.genreIds) {
     if (targetGenres.includes(gid)) score += 9;
+    const learned = learnedGenreWeights?.get(gid) ?? 0;
+    if (learned !== 0) score += learned;
+  }
+
+  // Impulso suave si el título aparece como referencia o coincide en palabras clave con tus referentes
+  const referenceList =
+    item.mediaType === 'movie' ? profile.peliculasReferencia : profile.seriesReferencia;
+  const refTokens = referenceList
+    .flatMap((entry) => normalizeTitleKey(entry).split(' '))
+    .filter((token) => token.length >= 5);
+  if (refTokens.length > 0) {
+    const haystack = `${item.title} ${item.overview}`.toLowerCase();
+    for (const token of new Set(refTokens)) {
+      if (haystack.includes(token)) score += 4;
+    }
   }
 
   if (matchesTimeBudget(item, prefs.timeBudget)) {
@@ -140,11 +184,20 @@ export function rankLocally(
   profile: TasteProfile,
   prefs: SelectionPreferences,
   lang: Language = 'es',
+  learnedGenreWeights?: Map<number, number>,
 ): Recommendation[] {
   const limit = Math.max(1, Math.min(prefs.resultCount || 6, 20));
+  const redLineTitleKeys = new Set(
+    profile.lineasRojas.map((line) => normalizeTitleKey(line)).filter((key) => key.length >= 3),
+  );
+
   const scored = [...candidates]
     .filter((item) => matchesMediaFilter(item.mediaType, prefs.mediaFilter))
-    .map((item) => ({ item, score: scoreCandidateLocally(item, profile, prefs) }))
+    .filter((item) => !redLineTitleKeys.has(normalizeTitleKey(item.title)))
+    .map((item) => ({
+      item,
+      score: scoreCandidateLocally(item, profile, prefs, learnedGenreWeights),
+    }))
     .sort((a, b) => b.score - a.score);
 
   if (scored.length === 0) return [];
@@ -232,6 +285,10 @@ export async function getRecommendations(
 
   const activePlatforms = new Set(profile.plataformas);
   const excludedGenres = new Set(inferExcludedGenreIds(profile.lineasRojas));
+  const redLineTitleKeys = new Set(
+    profile.lineasRojas.map((line) => normalizeTitleKey(line)).filter((key) => key.length >= 3),
+  );
+  const learnedGenreWeights = buildGenrePreferenceWeights(library);
   const desiredCount = Math.max(1, Math.min(prefs.resultCount || 6, 20));
 
   // Modo «Retomar a medias»: usa primero la lista en curso del usuario
@@ -282,6 +339,7 @@ export async function getRecommendations(
   } else {
     candidates = getDemoCatalog(lang).filter((item) => {
       if (excludedIds.has(item.id)) return false;
+      if (redLineTitleKeys.has(normalizeTitleKey(item.title))) return false;
       if (!matchesMediaFilter(item.mediaType, prefs.mediaFilter)) return false;
       if (!item.platforms.some((p) => activePlatforms.has(p))) return false;
       if (item.genreIds.some((gid) => excludedGenres.has(gid))) return false;
@@ -291,13 +349,22 @@ export async function getRecommendations(
     notice = t.demoNotice;
   }
 
+  // Filtrado por líneas rojas de títulos también sobre resultados de TMDB
+  const safeCandidates = candidates.filter(
+    (item) => !redLineTitleKeys.has(normalizeTitleKey(item.title)),
+  );
+
   // Filtrado suave por duración (si deja menos de los pedidos, mantenemos todos y lo penalizamos en el ranking)
-  const timeFiltered = candidates.filter((item) => matchesTimeBudget(item, prefs.timeBudget));
-  const poolForRanking = timeFiltered.length >= desiredCount ? timeFiltered : candidates;
+  const timeFiltered = safeCandidates.filter((item) => matchesTimeBudget(item, prefs.timeBudget));
+  const poolForRanking = timeFiltered.length >= desiredCount ? timeFiltered : safeCandidates;
 
   // Preselección determinista de los mejores candidatos
   const preRanked = [...poolForRanking]
-    .sort((a, b) => scoreCandidateLocally(b, profile, prefs) - scoreCandidateLocally(a, profile, prefs))
+    .sort(
+      (a, b) =>
+        scoreCandidateLocally(b, profile, prefs, learnedGenreWeights) -
+        scoreCandidateLocally(a, profile, prefs, learnedGenreWeights),
+    )
     .slice(0, Math.max(desiredCount * 2, 24));
 
   if (preRanked.length === 0) {
@@ -311,7 +378,7 @@ export async function getRecommendations(
   }
 
   return {
-    recommendations: rankLocally(preRanked, profile, prefs, lang),
+    recommendations: rankLocally(preRanked, profile, prefs, lang, learnedGenreWeights),
     source,
     engine: 'local',
     candidateCount: poolForRanking.length,

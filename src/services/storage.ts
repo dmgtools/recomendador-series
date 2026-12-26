@@ -26,6 +26,8 @@ export const DEFAULT_LIBRARY: LibraryState = {
   watchedIds: [],
   watched: [],
   dismissed: [],
+  ratings: {},
+  ratingMeta: {},
 };
 
 function safeReadJson(key: string): unknown {
@@ -94,6 +96,18 @@ export function loadLibrary(): LibraryState {
       : [],
     watched: Array.isArray(obj.watched) ? obj.watched : [],
     dismissed: Array.isArray(obj.dismissed) ? obj.dismissed : [],
+    ratings:
+      obj.ratings && typeof obj.ratings === 'object' && !Array.isArray(obj.ratings)
+        ? Object.fromEntries(
+            Object.entries(obj.ratings as Record<string, unknown>).filter(
+              ([, val]) => typeof val === 'number' && val >= 0 && val <= 5,
+            ) as Array<[string, number]>,
+          )
+        : {},
+    ratingMeta:
+      obj.ratingMeta && typeof obj.ratingMeta === 'object' && !Array.isArray(obj.ratingMeta)
+        ? (obj.ratingMeta as LibraryState['ratingMeta'])
+        : {},
   };
 }
 

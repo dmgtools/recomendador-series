@@ -1,16 +1,17 @@
-import { Bookmark, CheckCircle2, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { CheckCircle2, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { PLATFORM_LIST, PLATFORMS } from '../data/platforms';
 import { TRANSLATIONS } from '../i18n/translations';
 import { searchTmdbTitles, type TmdbSearchResult } from '../services/tmdb';
 import type {
-  CatalogItem,
   Language,
   LibraryState,
   MediaType,
   PlatformId,
   WatchItem,
+  WatchedEntry,
 } from '../types';
+import { StarRating } from './StarRating';
 
 interface LibraryViewProps {
   lang: Language;
@@ -20,8 +21,8 @@ interface LibraryViewProps {
   onUpdateProgress: (id: string, progressLabel: string) => void;
   onFinishWatching: (id: string) => void;
   onRemoveWatching: (id: string) => void;
-  onMoveSavedToWatching: (item: CatalogItem) => void;
-  onRemoveSaved: (id: string) => void;
+  onRateWatched: (entry: WatchedEntry, value: number) => void;
+  onFavoriteWatched: (entry: WatchedEntry) => void;
   onRestoreWatched: (id: string) => void;
   onRestoreDismissed: (id: string) => void;
 }
@@ -34,8 +35,8 @@ export function LibraryView({
   onUpdateProgress,
   onFinishWatching,
   onRemoveWatching,
-  onMoveSavedToWatching,
-  onRemoveSaved,
+  onRateWatched,
+  onFavoriteWatched,
   onRestoreWatched,
   onRestoreDismissed,
 }: LibraryViewProps) {
@@ -318,55 +319,7 @@ export function LibraryView({
         )}
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <section aria-labelledby="heading-guardadas" className="space-y-3">
-          <h2
-            id="heading-guardadas"
-            className="font-editorial text-xl font-semibold flex items-center gap-2"
-          >
-            <Bookmark className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-            {l.savedHeading(library.savedForLater.length)}
-          </h2>
-
-          {library.savedForLater.length === 0 ? (
-            <p className="text-sm text-[var(--muted)]">{l.emptySaved}</p>
-          ) : (
-            <ul className="space-y-2 list-none p-0 m-0">
-              {library.savedForLater.map((item) => (
-                <li
-                  key={item.id}
-                  className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold truncate">{item.title}</p>
-                    <p className="text-xs text-[var(--muted)]">
-                      {item.platforms.map((p) => PLATFORMS[p]?.shortName).join(', ')} ·{' '}
-                      {item.runtimeLabel}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => onMoveSavedToWatching(item)}
-                      className="rounded-md bg-[var(--accent)] text-[var(--accent-fg)] px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                    >
-                      {t.card.watchNow}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onRemoveSaved(item.id)}
-                      aria-label={l.removeSavedAria(item.title)}
-                      className="rounded-md border border-[var(--border)] px-2 py-1 text-xs text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
-                    >
-                      {l.remove}
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section aria-labelledby="heading-ya-vistas" className="space-y-3">
           <h2
             id="heading-ya-vistas"
@@ -379,29 +332,41 @@ export function LibraryView({
           {library.watched.length === 0 ? (
             <p className="text-sm text-[var(--muted)]">{l.emptyWatched}</p>
           ) : (
-            <ul className="space-y-2 list-none p-0 m-0">
+            <ul className="space-y-2.5 list-none p-0 m-0">
               {library.watched.map((entry) => (
                 <li
                   key={entry.id}
-                  className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 flex items-center justify-between gap-3"
+                  className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 space-y-2"
                 >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">
-                      {entry.title}
-                      {entry.year > 0 ? ` (${entry.year})` : ''}
-                    </p>
-                    <p className="text-xs text-[var(--muted)]">
-                      {entry.mediaType === 'tv' ? t.card.series : t.card.movie}
-                    </p>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold truncate">
+                        {entry.title}
+                        {entry.year > 0 ? ` (${entry.year})` : ''}
+                      </p>
+                      <p className="text-xs text-[var(--muted)]">
+                        {entry.mediaType === 'tv' ? t.card.series : t.card.movie}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRestoreWatched(entry.id)}
+                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--accent)] px-2.5 py-1 text-xs font-medium cursor-pointer shrink-0"
+                    >
+                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                      {l.restore}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onRestoreWatched(entry.id)}
-                    className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--accent)] px-2.5 py-1 text-xs font-medium cursor-pointer shrink-0"
-                  >
-                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                    {l.restore}
-                  </button>
+
+                  <StarRating
+                    lang={lang}
+                    title={entry.title}
+                    mediaType={entry.mediaType}
+                    rating={library.ratings[entry.id]}
+                    compact
+                    onRate={(value) => onRateWatched(entry, value)}
+                    onFavorite={() => onFavoriteWatched(entry)}
+                  />
                 </li>
               ))}
             </ul>

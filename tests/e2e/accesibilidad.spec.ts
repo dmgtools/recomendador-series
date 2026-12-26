@@ -181,52 +181,80 @@ test.describe('Cartelera — flujo funcional, filtros, idioma y accesibilidad WC
     await assertNoAxeViolations(page, 'Hoy con error (móvil oscuro)');
   });
 
-  test('acciones rápidas: Ver ahora abre stream, Marcar como vista, No me interesa y teclado', async ({
+  test('acciones rápidas: Ver ahora, estrellas, Favorita, Ya vista, No me interesa, ¡La odio! y teclado', async ({
     page,
   }) => {
     await page.goto('/');
     await expect(page.getByRole('article')).toHaveCount(6);
+    await expect(page.getByRole('button', { name: 'Para luego' })).toHaveCount(0);
 
     // Comprobar skip-link y foco por teclado
     await page.keyboard.press('Tab');
     const firstFocused = page.locator(':focus');
     await expect(firstFocused).toHaveText('Saltar al contenido principal');
 
+    // Valorar con 4,5 estrellas y comprobar que guarda en referencias del perfil
+    const firstCard = page.getByRole('article').first();
+    const firstTitle = (await firstCard.locator('h2').innerText()).split('(')[0].trim();
+    const firstSlider = firstCard.getByRole('slider');
+    await firstSlider.fill('4.5');
+    await firstSlider.dispatchEvent('change');
+    await expect(firstCard).toContainText('4,5 / 5');
+
+    // Pulsar ¡Favorita! asigna 5 estrellas
+    await firstCard.getByRole('button', { name: '¡Favorita!' }).click();
+    await expect(firstCard).toContainText('5 / 5');
+
     // Ver ahora abre la plataforma en pestaña nueva y añade a En curso
     let openedExternalUrl = '';
     await page.context().route(/^https:\/\//, async (route) => {
       openedExternalUrl = route.request().url();
-      await route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>OK</body></html>' });
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<html><body>OK</body></html>',
+      });
     });
 
     const [popup] = await Promise.all([
       page.waitForEvent('popup'),
-      page.getByRole('button', { name: 'Ver ahora' }).first().click(),
+      firstCard.getByRole('button', { name: 'Ver ahora' }).click(),
     ]);
     await popup.waitForLoadState('domcontentloaded');
-    expect(openedExternalUrl).toMatch(/^https:\/\/www\.(netflix|primevideo|filmin|skyshowtime|youtube)\.|^https:\/\/play\.max\.com\//);
+    expect(openedExternalUrl).toMatch(
+      /^https:\/\/www\.(netflix|primevideo|filmin|skyshowtime|youtube)\.|^https:\/\/play\.max\.com\//,
+    );
     await popup.close();
     await expect(page.getByRole('button', { name: /^En curso/ })).toContainText('1');
 
     // No me interesa y comprobar botón Deshacer
-    const firstTitle = await page.locator('article h2').first().innerText();
     await page.getByRole('button', { name: 'No me interesa' }).first().click();
     await expect(page.getByRole('button', { name: 'Deshacer' })).toBeVisible();
-
     await page.getByRole('button', { name: 'Deshacer' }).click();
-    await expect(page.locator('article h2').first()).toContainText(firstTitle.split('(')[0].trim());
+    await expect(page.locator('article h2').first()).toContainText(firstTitle);
 
-    // Marcar como vista, comprobar Deshacer y sección Ya vistas en En curso
-    const watchedTitle = firstTitle.split('(')[0].trim();
-    await page.getByRole('button', { name: 'Marcar como vista' }).first().click();
+    // ¡La odio! añade a Líneas rojas y asigna 0 estrellas; Deshacer revierte
+    const secondTitle = (await page.locator('article h2').nth(1).innerText()).split('(')[0].trim();
+    await page.getByRole('button', { name: '¡La odio!' }).nth(1).click();
     await expect(page.getByRole('button', { name: 'Deshacer' })).toBeVisible();
-    await expect(page.locator('article h2').first()).not.toContainText(watchedTitle);
+    await page.getByRole('button', { name: 'Mi perfil' }).click();
+    await expect(page.getByLabel('Líneas rojas a evitar siempre (una por línea)')).toContainText(
+      secondTitle,
+    );
+    await expect(
+      page.getByLabel('Series de referencia (una por línea)'),
+    ).toContainText(firstTitle);
+
+    // Volver a Hoy, marcar primera opción como Ya vista y comprobar en En curso
+    await page.getByRole('button', { name: 'Hoy' }).click();
+    await page.getByRole('button', { name: 'Ya vista' }).first().click();
+    await expect(page.getByRole('button', { name: 'Deshacer' })).toBeVisible();
 
     await page.getByRole('button', { name: /^En curso/ }).click();
     await expect(page.getByRole('heading', { name: 'Ya vistas (1)' })).toBeVisible();
-    await expect(page.getByText(watchedTitle)).toBeVisible();
+    await expect(page.getByText(firstTitle)).toBeVisible();
 
-    // Restaurar desde Ya vistas y comprobar que vuelve a estar disponible
+    // Restaurar desde Ya vistas
     await page.getByRole('button', { name: 'Restaurar' }).first().click();
     await expect(page.getByRole('heading', { name: 'Ya vistas (0)' })).toBeVisible();
   });

@@ -110,12 +110,21 @@ export interface WatchedEntry {
   watchedAt: string;
 }
 
+export interface RatingMeta {
+  title: string;
+  year: number;
+  mediaType: MediaType;
+  genreIds: number[];
+}
+
 export interface LibraryState {
   watching: WatchItem[];
   savedForLater: CatalogItem[];
   watchedIds: string[];
   watched: WatchedEntry[];
   dismissed: DismissedEntry[];
+  ratings: Record<string, number>;
+  ratingMeta: Record<string, RatingMeta>;
 }
 
 export interface RecommendationResult {

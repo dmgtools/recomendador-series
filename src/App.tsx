@@ -10,7 +10,7 @@ import {
   Sun,
   Undo2,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LibraryView } from './components/LibraryView';
 import { ProfileView } from './components/ProfileView';
 import { RecommendationCard } from './components/RecommendationCard';
@@ -54,6 +54,36 @@ interface ToastState {
   message: string;
   undoDismissId?: string;
   undoWatchedId?: string;
+  undoHate?: {
+    id: string;
+    title: string;
+    prevRating?: number;
+  };
+}
+
+function normalizeTitleMatch(raw: string): string {
+  return raw
+    .replace(/\(\d{4}\)/g, '')
+    .toLowerCase()
+    .replace(/[^a-záéíóúñü0-9]+/g, ' ')
+    .trim();
+}
+
+function formatProfileTitle(title: string, year: number): string {
+  return year > 0 ? `${title} (${year})` : title;
+}
+
+function addUniqueTitleEntry(list: string[], title: string, year: number): string[] {
+  const key = normalizeTitleMatch(title);
+  if (list.some((existing) => normalizeTitleMatch(existing) === key)) {
+    return list;
+  }
+  return [...list, formatProfileTitle(title, year)];
+}
+
+function removeTitleEntry(list: string[], title: string): string[] {
+  const key = normalizeTitleMatch(title);
+  return list.filter((existing) => normalizeTitleMatch(existing) !== key);
 }
 
 const INITIAL_PREFS: SelectionPreferences = {
@@ -107,11 +137,6 @@ export default function App() {
     document.title = TRANSLATIONS[lang].documentTitle;
     saveLanguage(lang);
   }, [lang]);
-
-  const savedIds = useMemo(
-    () => new Set(library.savedForLater.map((item) => item.id)),
-    [library.savedForLater],
-  );
 
   const runSelection = useCallback(
     async (
@@ -292,14 +317,140 @@ export default function App() {
     setToast({ message: t.toast.openedAndWatching(item.title, platformName) });
   }
 
-  function handleSaveLater(item: CatalogItem) {
-    updateLibrary((prev) => ({
-      ...prev,
-      savedForLater: prev.savedForLater.some((s) => s.id === item.id)
-        ? prev.savedForLater
-        : [item, ...prev.savedForLater],
-    }));
-    setToast({ message: t.toast.savedLater(item.title) });
+  function applyRating(
+    target: {
+      id: string;
+      title: string;
+      year: number;
+      mediaType: 'movie' | 'tv';
+      genreIds?: number[];
+    },
+    rawValue: number,
+    isFavoriteAction = false,
+  ) {
+    const value = Math.max(0, Math.min(5, Math.round(rawValue * 2) / 2));
+    const existingMeta = library.ratingMeta[target.id];
+    const nextLibrary: LibraryState = {
+      ...library,
+      ratings: {
+        ...library.ratings,
+        [target.id]: value,
+      },
+      ratingMeta: {
+        ...library.ratingMeta,
+        [target.id]: {
+          title: target.title,
+          year: target.year,
+          mediaType: target.mediaType,
+          genreIds:
+            target.genreIds && target.genreIds.length > 0
+              ? target.genreIds
+              : (existingMeta?.genreIds ?? []),
+        },
+      },
+    };
+    setLibrary(nextLibrary);
+    saveLibrary(nextLibrary);
+
+    if (value >= 4) {
+      const nextProfile: TasteProfile = {
+        ...profile,
+        peliculasReferencia:
+          target.mediaType === 'movie'
+            ? addUniqueTitleEntry(profile.peliculasReferencia, target.title, target.year)
+            : profile.peliculasReferencia,
+        seriesReferencia:
+          target.mediaType === 'tv'
+            ? addUniqueTitleEntry(profile.seriesReferencia, target.title, target.year)
+            : profile.seriesReferencia,
+        lineasRojas: removeTitleEntry(profile.lineasRojas, target.title),
+      };
+      setProfile(nextProfile);
+      saveProfile(nextProfile);
+      setToast({
+        message: isFavoriteAction
+          ? t.toast.markedFavorite(target.title, target.mediaType)
+          : t.toast.ratedAndAddedRef(target.title, value, target.mediaType),
+      });
+    } else {
+      setToast({ message: t.toast.rated(target.title, value) });
+    }
+  }
+
+  function handleHateIt(item: CatalogItem) {
+    const prevRating = library.ratings[item.id];
+    const nextLibrary: LibraryState = {
+      ...library,
+      watching: library.watching.filter((w) => w.id !== item.id),
+      savedForLater: library.savedForLater.filter((s) => s.id !== item.id),
+      dismissed: [
+        {
+          id: item.id,
+          title: item.title,
+          year: item.year,
+          dismissedAt: new Date().toISOString(),
+        },
+        ...library.dismissed.filter((d) => d.id !== item.id),
+      ],
+      ratings: {
+        ...library.ratings,
+        [item.id]: 0,
+      },
+      ratingMeta: {
+        ...library.ratingMeta,
+        [item.id]: {
+          title: item.title,
+          year: item.year,
+          mediaType: item.mediaType,
+          genreIds: item.genreIds,
+        },
+      },
+    };
+
+    const nextProfile: TasteProfile = {
+      ...profile,
+      peliculasReferencia: removeTitleEntry(profile.peliculasReferencia, item.title),
+      seriesReferencia: removeTitleEntry(profile.seriesReferencia, item.title),
+      lineasRojas: addUniqueTitleEntry(profile.lineasRojas, item.title, item.year),
+    };
+
+    setLibrary(nextLibrary);
+    saveLibrary(nextLibrary);
+    setProfile(nextProfile);
+    saveProfile(nextProfile);
+    setToast({
+      message: t.toast.hated(item.title),
+      undoHate: { id: item.id, title: item.title, prevRating },
+    });
+    void runSelection(nextProfile, settings, nextLibrary, prefs, lang);
+  }
+
+  function handleUndoHate(undoInfo: NonNullable<ToastState['undoHate']>) {
+    const nextRatings = { ...library.ratings };
+    if (undoInfo.prevRating === undefined) {
+      delete nextRatings[undoInfo.id];
+    } else {
+      nextRatings[undoInfo.id] = undoInfo.prevRating;
+    }
+
+    const nextLibrary: LibraryState = {
+      ...library,
+      dismissed: library.dismissed.filter((d) => d.id !== undoInfo.id),
+      ratings: nextRatings,
+    };
+    const nextProfile: TasteProfile = {
+      ...profile,
+      lineasRojas: removeTitleEntry(profile.lineasRojas, undoInfo.title),
+    };
+
+    setLibrary(nextLibrary);
+    saveLibrary(nextLibrary);
+    setProfile(nextProfile);
+    saveProfile(nextProfile);
+    setToast({ message: t.toast.undidHate(undoInfo.title) });
+    if (activeTab === 'today') {
+      void runSelection(nextProfile, settings, nextLibrary, prefs, lang);
+    }
   }
 
   function handleMarkWatched(item: CatalogItem) {
@@ -566,6 +717,16 @@ export default function App() {
                   {t.toast.undo}
                 </button>
               )}
+              {toast.undoHate && (
+                <button
+                  type="button"
+                  onClick={() => handleUndoHate(toast.undoHate!)}
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[var(--text)] cursor-pointer"
+                >
+                  <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t.toast.undo}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setToast(null)}
@@ -686,11 +847,13 @@ export default function App() {
                 <RecommendationCard
                   lang={lang}
                   recommendation={primaryPick}
-                  isSaved={savedIds.has(primaryPick.item.id)}
+                  rating={library.ratings[primaryPick.item.id]}
                   onWatchNow={handleWatchNow}
                   onMarkWatched={handleMarkWatched}
-                  onSaveLater={handleSaveLater}
                   onDismiss={handleDismiss}
+                  onHateIt={handleHateIt}
+                  onRate={(item, value) => applyRating(item, value, false)}
+                  onFavorite={(item) => applyRating(item, 5, true)}
                 />
               )}
 
@@ -701,11 +864,13 @@ export default function App() {
                       key={rec.item.id}
                       lang={lang}
                       recommendation={rec}
-                      isSaved={savedIds.has(rec.item.id)}
+                      rating={library.ratings[rec.item.id]}
                       onWatchNow={handleWatchNow}
                       onMarkWatched={handleMarkWatched}
-                      onSaveLater={handleSaveLater}
                       onDismiss={handleDismiss}
+                      onHateIt={handleHateIt}
+                      onRate={(item, value) => applyRating(item, value, false)}
+                      onFavorite={(item) => applyRating(item, 5, true)}
                     />
                   ))}
                 </div>
@@ -765,13 +930,8 @@ export default function App() {
                 watching: prev.watching.filter((w) => w.id !== id),
               }))
             }
-            onMoveSavedToWatching={handleWatchNow}
-            onRemoveSaved={(id) =>
-              updateLibrary((prev) => ({
-                ...prev,
-                savedForLater: prev.savedForLater.filter((s) => s.id !== id),
-              }))
-            }
+            onRateWatched={(entry, value) => applyRating(entry, value, false)}
+            onFavoriteWatched={(entry) => applyRating(entry, 5, true)}
             onRestoreWatched={handleRestoreWatched}
             onRestoreDismissed={handleRestoreDismissed}
           />

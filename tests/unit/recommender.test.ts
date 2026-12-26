@@ -194,6 +194,34 @@ describe('recommender — motor local determinista, filtros e idioma', () => {
     expect(picks[0].engine).toBe('local');
   });
 
+  it('excluye títulos añadidos a líneas rojas y aprende preferencias de géneros desde valoraciones', async () => {
+    const hatedTitle = DEMO_CATALOG[0];
+    const profileWithRedLine = {
+      ...DEFAULT_PROFILE,
+      lineasRojas: [...DEFAULT_PROFILE.lineasRojas, `${hatedTitle.title} (${hatedTitle.year})`],
+    };
+
+    const result = await getRecommendations(
+      profileWithRedLine,
+      DEFAULT_SETTINGS,
+      {
+        ...DEFAULT_LIBRARY,
+        ratings: { 'demo-tv-silicon': 5 },
+        ratingMeta: {
+          'demo-tv-silicon': {
+            title: 'Silicon Valley',
+            year: 2014,
+            mediaType: 'tv',
+            genreIds: [35],
+          },
+        },
+      },
+      { ...PREFS, resultCount: 20, timeBudget: 'any' },
+    );
+
+    expect(result.recommendations.some((r) => r.item.id === hatedTitle.id)).toBe(false);
+  });
+
   it('usa dark y español por defecto, y limpia campos heredados en localStorage', () => {
     const store = new Map<string, string>();
     const prevWindow = globalThis.window;

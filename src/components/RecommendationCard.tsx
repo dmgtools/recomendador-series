@@ -1,27 +1,32 @@
-import { Bookmark, BookmarkCheck, ExternalLink, Eye, Play, Star, ThumbsDown } from 'lucide-react';
+import { ExternalLink, Eye, HeartCrack, Play, Star, ThumbsDown } from 'lucide-react';
 import { PLATFORMS } from '../data/platforms';
 import { TRANSLATIONS } from '../i18n/translations';
 import type { CatalogItem, Language, Recommendation } from '../types';
 import { Poster } from './Poster';
+import { StarRating } from './StarRating';
 
 interface RecommendationCardProps {
   lang: Language;
   recommendation: Recommendation;
-  isSaved: boolean;
+  rating?: number;
   onWatchNow: (item: CatalogItem) => void;
   onMarkWatched: (item: CatalogItem) => void;
-  onSaveLater: (item: CatalogItem) => void;
   onDismiss: (item: CatalogItem) => void;
+  onHateIt: (item: CatalogItem) => void;
+  onRate: (item: CatalogItem, value: number) => void;
+  onFavorite: (item: CatalogItem) => void;
 }
 
 export function RecommendationCard({
   lang,
   recommendation,
-  isSaved,
+  rating,
   onWatchNow,
   onMarkWatched,
-  onSaveLater,
   onDismiss,
+  onHateIt,
+  onRate,
+  onFavorite,
 }: RecommendationCardProps) {
   const t = TRANSLATIONS[lang].card;
   const { item, slot, slotLabel, reason } = recommendation;
@@ -119,57 +124,58 @@ export function RecommendationCard({
             )}
           </div>
 
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => onWatchNow(item)}
-              title={t.watchNowTitle(primaryPlatformName)}
-              className={`${baseActionBtn} border-[var(--accent)]/80 bg-[var(--surface-2)] hover:border-[var(--accent)] hover:bg-[var(--accent)]/15 text-[var(--text)] font-semibold`}
-            >
-              <Play className="h-4 w-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
-              <span>{t.watchNow}</span>
-              <ExternalLink className="h-3.5 w-3.5 text-[var(--muted)] shrink-0" aria-hidden="true" />
-            </button>
+          <div className="space-y-2.5 pt-1">
+            <StarRating
+              lang={lang}
+              title={item.title}
+              mediaType={item.mediaType}
+              rating={rating}
+              onRate={(value) => onRate(item, value)}
+              onFavorite={() => onFavorite(item)}
+            />
 
-            <button
-              type="button"
-              onClick={() => onMarkWatched(item)}
-              title={t.markWatchedTitle}
-              className={`${baseActionBtn} border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--accent)] text-[var(--text)]`}
-            >
-              <Eye className="h-4 w-4 text-[var(--muted)] shrink-0" aria-hidden="true" />
-              <span>{t.markWatched}</span>
-            </button>
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onWatchNow(item)}
+                title={t.watchNowTitle(primaryPlatformName)}
+                className={`${baseActionBtn} border-[var(--accent)]/80 bg-[var(--surface-2)] hover:border-[var(--accent)] hover:bg-[var(--accent)]/15 text-[var(--text)] font-semibold`}
+              >
+                <Play className="h-4 w-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
+                <span>{t.watchNow}</span>
+                <ExternalLink className="h-3.5 w-3.5 text-[var(--muted)] shrink-0" aria-hidden="true" />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => onSaveLater(item)}
-              disabled={isSaved}
-              title={t.saveLaterTitle}
-              className={`${baseActionBtn} border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--accent)] text-[var(--text)] disabled:opacity-65 disabled:cursor-default`}
-            >
-              {isSaved ? (
-                <>
-                  <BookmarkCheck className="h-4 w-4 text-[var(--teal)] shrink-0" aria-hidden="true" />
-                  <span>{t.saved}</span>
-                </>
-              ) : (
-                <>
-                  <Bookmark className="h-4 w-4 text-[var(--muted)] shrink-0" aria-hidden="true" />
-                  <span>{t.saveLater}</span>
-                </>
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={() => onMarkWatched(item)}
+                title={t.markWatchedTitle}
+                className={`${baseActionBtn} border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--accent)] text-[var(--text)]`}
+              >
+                <Eye className="h-4 w-4 text-[var(--muted)] shrink-0" aria-hidden="true" />
+                <span>{t.markWatched}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => onDismiss(item)}
-              title={t.dismissTitle}
-              className={`${baseActionBtn} border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--danger)] hover:bg-[var(--danger-bg)] text-[var(--text)] hover:text-[var(--danger)]`}
-            >
-              <ThumbsDown className="h-4 w-4 text-[var(--muted)] shrink-0" aria-hidden="true" />
-              <span>{t.dismiss}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => onDismiss(item)}
+                title={t.dismissTitle}
+                className={`${baseActionBtn} border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--danger)] hover:bg-[var(--danger-bg)] text-[var(--text)] hover:text-[var(--danger)]`}
+              >
+                <ThumbsDown className="h-4 w-4 text-[var(--muted)] shrink-0" aria-hidden="true" />
+                <span>{t.dismiss}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onHateIt(item)}
+                title={t.hateItTitle}
+                className={`${baseActionBtn} border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--danger)] hover:bg-[var(--danger-bg)] text-[var(--text)] hover:text-[var(--danger)]`}
+              >
+                <HeartCrack className="h-4 w-4 text-[var(--danger)] shrink-0" aria-hidden="true" />
+                <span>{t.hateIt}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
