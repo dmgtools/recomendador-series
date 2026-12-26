@@ -59,6 +59,7 @@ export interface Translations {
   };
   toast: {
     addedWatching: (title: string) => string;
+    openedAndWatching: (title: string, platform: string) => string;
     savedLater: (title: string) => string;
     markedWatched: (title: string) => string;
     restoredWatched: (title: string) => string;
@@ -83,6 +84,10 @@ export interface Translations {
     submitLoading: string;
     submitWithResults: (count: number) => string;
     submitFirst: (count: number) => string;
+    autoReloadLabel: string;
+    autoReloadHint: string;
+    autoReloadOn: string;
+    autoReloadOff: string;
     timeOptions: Record<TimeBudget, { label: string; hint: string }>;
     energyOptions: Record<EnergyLevel, { label: string; hint: string }>;
     modeOptions: Record<SelectionMode, { label: string; hint: string }>;
@@ -91,10 +96,14 @@ export interface Translations {
     movie: string;
     series: string;
     watchNow: string;
+    watchNowTitle: (platform: string) => string;
     markWatched: string;
+    markWatchedTitle: string;
     saveLater: string;
+    saveLaterTitle: string;
     saved: string;
     dismiss: string;
+    dismissTitle: string;
     posterAlt: (title: string) => string;
     catalogFallback: string;
   };
@@ -208,7 +217,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     documentTitle: 'Cartelera — Qué ver hoy',
     skipToContent: 'Saltar al contenido principal',
     brandSubtitleTmdb: 'TMDB ES · Motor local',
-    brandSubtitleDemo: 'Modo demostración',
+    brandSubtitleDemo: 'Catálogo base local',
     navAriaLabel: 'Navegación principal',
     nav: {
       today: 'Hoy',
@@ -238,7 +247,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     },
     sources: {
       tmdb: 'TMDB ES',
-      demo: 'Catálogo demo',
+      demo: 'Catálogo base',
       watchlist: 'En curso',
     },
     mediaFilterLabels: {
@@ -260,10 +269,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     },
     toast: {
       addedWatching: (title) => `«${title}» añadida a tu lista En curso.`,
+      openedAndWatching: (title, platform) =>
+        `«${title}» abierta en ${platform} y añadida a En curso.`,
       savedLater: (title) => `«${title}» guardada para otro día.`,
       markedWatched: (title) => `«${title}» marcada como ya vista.`,
       restoredWatched: (title) => `«${title}» quitada de Ya vistas.`,
-      dismissed: (title) => `«${title}» descartada para siempre.`,
+      dismissed: (title) => `«${title}» marcada como «No me interesa» (no volverá a salir).`,
       restored: (title) => `«${title}» restaurada al catálogo.`,
       finished: (title) => `«${title}» marcada como terminada.`,
       undo: 'Deshacer',
@@ -285,6 +296,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       submitLoading: 'Buscando…',
       submitWithResults: (count) => `Buscar ${count} opciones`,
       submitFirst: (count) => `Elegir ${count} opciones`,
+      autoReloadLabel: 'Recarga automática de resultados',
+      autoReloadHint: 'Actualiza el listado al cambiar cualquier filtro.',
+      autoReloadOn: 'ON',
+      autoReloadOff: 'OFF',
       timeOptions: {
         short: { label: 'Menos de 45 min', hint: 'Un episodio' },
         medium: { label: '90 a 120 min', hint: 'Película o 2 ep.' },
@@ -305,10 +320,15 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       movie: 'Película',
       series: 'Serie',
       watchNow: 'Ver ahora',
-      markWatched: 'Ya vista',
+      watchNowTitle: (platform) =>
+        `Abre ${platform} en una pestaña nueva y añade el título a «En curso»`,
+      markWatched: 'Marcar como vista',
+      markWatchedTitle: 'Marca este título como ya visto para que no vuelva a recomendarse',
       saveLater: 'Para luego',
+      saveLaterTitle: 'Guarda este título en tu lista «Para luego»',
       saved: 'Guardada',
-      dismiss: 'Descartar',
+      dismiss: 'No me interesa',
+      dismissTitle: 'Oculta este título permanentemente porque no encaja contigo',
       posterAlt: (title) => `Cartel de ${title}`,
       catalogFallback: 'Catálogo ES',
     },
@@ -345,8 +365,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       watchedHeading: (count) => `Ya vistas (${count})`,
       emptyWatched:
         'Todavía no has marcado ningún título como ya visto. Los títulos vistos no volverán a sugerirse.',
-      dismissedHeading: (count) => `Descartadas (${count})`,
-      emptyDismissed: 'Ningún título descartado todavía. Lo que descartes no volverá a sugerirse.',
+      dismissedHeading: (count) => `No me interesa (${count})`,
+      emptyDismissed:
+        'Ningún título marcado todavía. Lo que marques como «No me interesa» no volverá a sugerirse.',
       restore: 'Restaurar',
       defaultProgressTv: 'T1 · Ep 1',
       defaultProgressMovie: 'A medias',
@@ -386,7 +407,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       tmdbLink: 'Obtener clave gratuita en TMDB',
       tmdbPlaceholder: 'Pega aquí tu API Read Access Token (v4) o API Key (v3)',
       tmdbHint:
-        'Imprescindible para consultar disponibilidad real en España (región ES). Sin clave se usa el catálogo de demostración.',
+        'Imprescindible para consultar disponibilidad real en España (región ES). Sin clave se utiliza el catálogo base local.',
       testBtn: 'Probar conexión',
       testingBtn: 'Probando…',
       clearBtn: 'Borrar clave',
@@ -405,7 +426,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       tmdbEmptyNotice:
         'TMDB no devolvió títulos nuevos con estos filtros exactos; prueba a ampliar el tipo de contenido, la duración o revisar tus descartes.',
       demoNotice:
-        'Modo demostración: añade tu token gratuito de TMDB en Ajustes para consultar el catálogo real de España.',
+        'Catálogo base local: añade tu token gratuito de TMDB en Ajustes para consultar la disponibilidad real en España.',
       noCandidatesNotice:
         'No quedan candidatos con los filtros y plataformas activas. Prueba a cambiar los filtros o restaurar descartes.',
       tmdbErrorFallback: 'Error consultando TMDB.',
@@ -440,7 +461,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     documentTitle: 'Cartelera — What to watch tonight',
     skipToContent: 'Skip to main content',
     brandSubtitleTmdb: 'TMDB ES · Local engine',
-    brandSubtitleDemo: 'Demo mode',
+    brandSubtitleDemo: 'Built-in local catalog',
     navAriaLabel: 'Main navigation',
     nav: {
       today: 'Today',
@@ -470,7 +491,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     },
     sources: {
       tmdb: 'TMDB ES',
-      demo: 'Demo catalog',
+      demo: 'Base catalog',
       watchlist: 'Watching',
     },
     mediaFilterLabels: {
@@ -492,10 +513,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     },
     toast: {
       addedWatching: (title) => `“${title}” added to your Watching list.`,
+      openedAndWatching: (title, platform) =>
+        `“${title}” opened on ${platform} and added to Watching.`,
       savedLater: (title) => `“${title}” saved for later.`,
       markedWatched: (title) => `“${title}” marked as watched.`,
       restoredWatched: (title) => `“${title}” removed from Watched.`,
-      dismissed: (title) => `“${title}” permanently dismissed.`,
+      dismissed: (title) => `“${title}” marked as “Not interested” (won’t be shown again).`,
       restored: (title) => `“${title}” restored to the catalog.`,
       finished: (title) => `“${title}” marked as finished.`,
       undo: 'Undo',
@@ -517,6 +540,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       submitLoading: 'Searching…',
       submitWithResults: (count) => `Search ${count} picks`,
       submitFirst: (count) => `Pick ${count} options`,
+      autoReloadLabel: 'Auto-reload results',
+      autoReloadHint: 'Refreshes the lineup whenever you change any filter.',
+      autoReloadOn: 'ON',
+      autoReloadOff: 'OFF',
       timeOptions: {
         short: { label: 'Under 45 min', hint: 'One episode' },
         medium: { label: '90 to 120 min', hint: 'Movie or 2 ep.' },
@@ -537,10 +564,15 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       movie: 'Movie',
       series: 'Series',
       watchNow: 'Watch now',
-      markWatched: 'Watched',
+      watchNowTitle: (platform) =>
+        `Opens ${platform} in a new tab and adds this title to “Watching”`,
+      markWatched: 'Mark as watched',
+      markWatchedTitle: 'Marks this title as watched so it will not be recommended again',
       saveLater: 'Save for later',
+      saveLaterTitle: 'Saves this title to your “Save for later” list',
       saved: 'Saved',
-      dismiss: 'Dismiss',
+      dismiss: 'Not interested',
+      dismissTitle: 'Permanently hides this title because it does not match your taste',
       posterAlt: (title) => `Poster for ${title}`,
       catalogFallback: 'ES Catalog',
     },
@@ -577,8 +609,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       watchedHeading: (count) => `Watched (${count})`,
       emptyWatched:
         'No titles marked as watched yet. Watched titles will not be recommended again.',
-      dismissedHeading: (count) => `Dismissed (${count})`,
-      emptyDismissed: 'No dismissed titles yet. Dismissed titles will not be recommended again.',
+      dismissedHeading: (count) => `Not interested (${count})`,
+      emptyDismissed:
+        'No titles marked yet. Titles marked as “Not interested” will not be recommended again.',
       restore: 'Restore',
       defaultProgressTv: 'S1 · Ep 1',
       defaultProgressMovie: 'In progress',
@@ -618,7 +651,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       tmdbLink: 'Get a free TMDB key',
       tmdbPlaceholder: 'Paste your API Read Access Token (v4) or API Key (v3) here',
       tmdbHint:
-        'Required to query real availability in Spain (ES region). Without a key, the local demo catalog is used.',
+        'Required to query real availability in Spain (ES region). Without a key, the built-in local catalog is used.',
       testBtn: 'Test connection',
       testingBtn: 'Testing…',
       clearBtn: 'Clear key',
@@ -636,7 +669,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       tmdbEmptyNotice:
         'TMDB returned no new titles with these exact filters; try widening content type, duration, or reviewing dismissed titles.',
       demoNotice:
-        'Demo mode: add your free TMDB token in Settings to query the real Spain catalog.',
+        'Built-in local catalog: add your free TMDB token in Settings to query real availability in Spain.',
       noCandidatesNotice:
         'No candidates left with your active filters and platforms. Try adjusting filters or restoring dismissed titles.',
       tmdbErrorFallback: 'Error querying TMDB.',

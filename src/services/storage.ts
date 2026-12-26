@@ -13,6 +13,7 @@ const KEYS = {
   library: 'cartelera.library.v1',
   theme: 'cartelera.theme.v1',
   language: 'cartelera.lang.v1',
+  autoReload: 'cartelera.autoReload.v1',
 } as const;
 
 export const DEFAULT_SETTINGS: ApiSettings = {
@@ -137,6 +138,28 @@ export function loadLanguage(): Language {
 export function saveLanguage(lang: Language): void {
   try {
     window.localStorage.setItem(KEYS.language, lang);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * La recarga automática al cambiar filtros está activada por defecto.
+ */
+export function loadAutoReload(): boolean {
+  try {
+    const stored = window.localStorage.getItem(KEYS.autoReload);
+    if (stored === 'false') return false;
+    if (stored === 'true') return true;
+  } catch {
+    // ignore
+  }
+  return true;
+}
+
+export function saveAutoReload(enabled: boolean): void {
+  try {
+    window.localStorage.setItem(KEYS.autoReload, enabled ? 'true' : 'false');
   } catch {
     // ignore
   }

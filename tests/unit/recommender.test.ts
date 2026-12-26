@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PROFILE } from '../../src/data/defaultProfile';
 import { DEMO_CATALOG } from '../../src/data/demoCatalog';
+import { buildPlatformWatchUrl } from '../../src/data/platforms';
 import { getRecommendations, rankLocally } from '../../src/services/recommender';
 import {
   DEFAULT_LIBRARY,
   DEFAULT_SETTINGS,
+  loadAutoReload,
   loadLanguage,
   loadSettings,
   loadTheme,
+  saveAutoReload,
   saveLanguage,
   saveSettings,
   saveTheme,
@@ -16,7 +19,7 @@ import type { LibraryState, SelectionPreferences } from '../../src/types';
 
 const PREFS: SelectionPreferences = {
   mediaFilter: 'all',
-  resultCount: 3,
+  resultCount: 6,
   timeBudget: 'medium',
   energy: 'hooked',
   mode: 'new',
@@ -24,14 +27,14 @@ const PREFS: SelectionPreferences = {
 };
 
 describe('recommender — motor local determinista, filtros e idioma', () => {
-  it('devuelve hasta 3 recomendaciones distintas en modo demostración sin claves', async () => {
+  it('devuelve 6 recomendaciones distintas por defecto sobre el catálogo base local sin claves', async () => {
     const result = await getRecommendations(DEFAULT_PROFILE, DEFAULT_SETTINGS, DEFAULT_LIBRARY, PREFS);
 
     expect(result.source).toBe('demo');
     expect(result.engine).toBe('local');
-    expect(result.recommendations).toHaveLength(3);
+    expect(result.recommendations).toHaveLength(6);
     const ids = new Set(result.recommendations.map((r) => r.item.id));
-    expect(ids.size).toBe(3);
+    expect(ids.size).toBe(6);
   });
 
   it('permite filtrar solo películas, solo series o ambos y ampliar hasta 10 o 20 resultados', async () => {
@@ -77,7 +80,7 @@ describe('recommender — motor local determinista, filtros e idioma', () => {
     expect(result.recommendations).toHaveLength(6);
     expect(result.recommendations[0].slotLabel).toBe('Top pick for tonight');
     expect(result.recommendations[3].slotLabel).toBe('Pick #4');
-    expect(result.notice).toContain('Demo mode');
+    expect(result.notice).toContain('Built-in local catalog');
   });
 
   it('excluye títulos descartados y marcados como ya vistos', async () => {
@@ -153,7 +156,26 @@ describe('recommender — motor local determinista, filtros e idioma', () => {
 
     expect(fetchCalls).toBe(0);
     expect(result.engine).toBe('local');
-    expect(result.recommendations).toHaveLength(3);
+    expect(result.recommendations).toHaveLength(6);
+  });
+
+  it('construye enlaces oficiales HTTPS para abrir el título en cada plataforma de streaming', () => {
+    expect(buildPlatformWatchUrl('netflix', 'Dark')).toBe('https://www.netflix.com/search?q=Dark');
+    expect(buildPlatformWatchUrl('prime', 'The Expanse')).toBe(
+      'https://www.primevideo.com/search/ref=atv_nb_sr?phrase=The%20Expanse',
+    );
+    expect(buildPlatformWatchUrl('filmin', 'Memories of Murder')).toBe(
+      'https://www.filmin.es/buscar?q=Memories%20of%20Murder',
+    );
+    expect(buildPlatformWatchUrl('max', 'True Detective')).toBe(
+      'https://play.max.com/search?q=True%20Detective',
+    );
+    expect(buildPlatformWatchUrl('skyshowtime', 'Slow Horses')).toBe(
+      'https://www.skyshowtime.com/es/search?q=Slow%20Horses',
+    );
+    expect(buildPlatformWatchUrl('youtube', 'Arrival')).toBe(
+      'https://www.youtube.com/results?search_query=Arrival',
+    );
   });
 
   it('prioriza títulos que coinciden con la nota de estado de ánimo del día', () => {
@@ -195,10 +217,14 @@ describe('recommender — motor local determinista, filtros e idioma', () => {
       saveTheme('light');
       expect(loadTheme()).toBe('light');
 
-      // Idioma por defecto: español
+      // Idioma por defecto: español; recarga automática activada por defecto
       expect(loadLanguage()).toBe('es');
       saveLanguage('en');
       expect(loadLanguage()).toBe('en');
+
+      expect(loadAutoReload()).toBe(true);
+      saveAutoReload(false);
+      expect(loadAutoReload()).toBe(false);
 
       store.set(
         'cartelera.settings.v1',

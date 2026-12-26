@@ -141,7 +141,7 @@ export function rankLocally(
   prefs: SelectionPreferences,
   lang: Language = 'es',
 ): Recommendation[] {
-  const limit = Math.max(1, Math.min(prefs.resultCount || 3, 20));
+  const limit = Math.max(1, Math.min(prefs.resultCount || 6, 20));
   const scored = [...candidates]
     .filter((item) => matchesMediaFilter(item.mediaType, prefs.mediaFilter))
     .map((item) => ({ item, score: scoreCandidateLocally(item, profile, prefs) }))
@@ -232,7 +232,7 @@ export async function getRecommendations(
 
   const activePlatforms = new Set(profile.plataformas);
   const excludedGenres = new Set(inferExcludedGenreIds(profile.lineasRojas));
-  const desiredCount = Math.max(1, Math.min(prefs.resultCount || 3, 20));
+  const desiredCount = Math.max(1, Math.min(prefs.resultCount || 6, 20));
 
   // Modo «Retomar a medias»: usa primero la lista en curso del usuario
   if (prefs.mode === 'resume') {

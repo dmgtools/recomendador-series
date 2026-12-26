@@ -7,8 +7,8 @@ interface BilingualDemoItem extends CatalogItem {
 }
 
 /**
- * Catálogo de demostración local (20 títulos: 10 películas y 10 series) sin peticiones a red,
- * para probar la interfaz con hasta 20 resultados antes de introducir una clave de TMDB.
+ * Catálogo base integrado en local (20 títulos: 10 películas y 10 series) sin peticiones a red,
+ * disponible antes de introducir una clave personal de TMDB.
  */
 const BILINGUAL_DEMO_CATALOG: BilingualDemoItem[] = [
   {

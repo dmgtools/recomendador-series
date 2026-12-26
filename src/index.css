@@ -41,6 +41,10 @@ html[data-theme='light'] {
   box-sizing: border-box;
 }
 
+html {
+  scroll-padding-top: 8.5rem;
+}
+
 html,
 body {
   margin: 0;

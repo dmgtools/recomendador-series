@@ -15,7 +15,9 @@ interface SelectorPanelProps {
   prefs: SelectionPreferences;
   loading: boolean;
   hasResults: boolean;
+  autoReload: boolean;
   onChange: (next: SelectionPreferences) => void;
+  onToggleAutoReload: (enabled: boolean) => void;
   onSubmit: () => void;
 }
 
@@ -29,7 +31,9 @@ export function SelectorPanel({
   prefs,
   loading,
   hasResults,
+  autoReload,
   onChange,
+  onToggleAutoReload,
   onSubmit,
 }: SelectorPanelProps) {
   const t = TRANSLATIONS[lang];
@@ -208,6 +212,36 @@ export function SelectorPanel({
           </>
         )}
       </button>
+
+      <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p id="auto-reload-label" className="text-xs font-semibold text-[var(--text)]">
+            {s.autoReloadLabel}
+          </p>
+          <p className="text-[11px] text-[var(--muted)] leading-snug mt-0.5">{s.autoReloadHint}</p>
+        </div>
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={autoReload}
+          aria-labelledby="auto-reload-label"
+          onClick={() => onToggleAutoReload(!autoReload)}
+          className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+            autoReload
+              ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
+              : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]'
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`h-2 w-2 rounded-full ${
+              autoReload ? 'bg-[var(--accent-fg)]' : 'bg-[var(--muted)]'
+            }`}
+          />
+          {autoReload ? s.autoReloadOn : s.autoReloadOff}
+        </button>
+      </div>
     </form>
   );
 }

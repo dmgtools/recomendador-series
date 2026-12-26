@@ -13,7 +13,7 @@ Este documento describe el modelo de seguridad y privacidad de **Cartelera** (`d
   - `cartelera.settings.v1`: guarda únicamente el campo `tmdbToken`. Al leer o guardar ajustes (`loadSettings` y `saveSettings`), la aplicación limpia automáticamente cualquier campo obsoleto que pudiera haber quedado almacenado.
   - `cartelera.library.v1`: listas locales (*En curso*, *Para luego*, vistos y descartados).
   - `cartelera.theme.v1`: preferencia de modo oscuro o claro.
-- **Comunicación directa solo con TMDB**: cuando el usuario introduce una credencial de TMDB, la aplicación consulta directamente `https://api.themoviedb.org/3` (`src/services/tmdb.ts`). Los **API Read Access Tokens (v4)** se envían en la cabecera `Authorization: Bearer` y las **API Keys (v3)** en el parámetro `api_key`. Si no hay token configurado, la aplicación funciona sobre el catálogo de demostración local sin realizar ninguna petición externa.
+- **Comunicación directa solo con TMDB**: cuando el usuario introduce una credencial de TMDB, la aplicación consulta directamente `https://api.themoviedb.org/3` (`src/services/tmdb.ts`). Los **API Read Access Tokens (v4)** se envían en la cabecera `Authorization: Bearer` y las **API Keys (v3)** en el parámetro `api_key`. Si no hay token configurado, la aplicación funciona sobre el catálogo base local sin realizar ninguna petición externa.
 - **Service Worker sin caché de orígenes externos**: `public/sw.js` ignora explícitamente cualquier petición cuyo origen sea distinto al de la aplicación (`url.origin !== self.location.origin`), evitando cachear respuestas o cabeceras dirigidas a TMDB.
 - **Sin secretos en el repositorio**: el perfil por defecto es genérico y los despliegues en GitHub Pages no incluyen claves ni datos personales.
 
@@ -27,7 +27,7 @@ Este documento describe el modelo de seguridad y privacidad de **Cartelera** (`d
 
 | Área | Medida aplicada |
 | --- | --- |
-| **Motor local determinista** | Las recomendaciones se calculan íntegramente en el navegador (`src/services/recommender.ts`) a partir de los candidatos verificados de TMDB o del catálogo local de demostración, sin delegar decisiones ni generación de texto en modelos externos. |
+| **Motor local determinista** | Las recomendaciones se calculan íntegramente en el navegador (`src/services/recommender.ts`) a partir de los candidatos verificados de TMDB o del catálogo base local, sin delegar decisiones ni generación de texto en modelos externos. |
 | **Renderizado escapado por [React](https://github.com/facebook/react)** | Todos los metadatos externos recibidos de TMDB (títulos, sinopsis, géneros) y los textos introducidos por el usuario se renderizan como texto escapado en el DOM por [React](https://github.com/facebook/react), sin usar `dangerouslySetInnerHTML`. |
 | **Normalización local de datos** | `src/services/storage.ts` y `normalizeProfile` validan y normalizan los datos recuperados de `localStorage` o importados desde un archivo JSON antes de aplicarlos en la interfaz. |
 

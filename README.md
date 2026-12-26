@@ -11,7 +11,7 @@
 
 Es una aplicación web progresiva (PWA) **100 % estática**, sin servidor propio, sin cuentas de usuario y sin llamadas a servicios de IA externos:
 
-- **Funciona al instante en modo demostración** sin introducir ninguna clave ni realizar peticiones externas.
+- **Catálogo base integrado sin claves**: funciona al instante sin realizar peticiones externas hasta que añadas tu clave personal de TMDB.
 - **Catálogo real en España con TMDB**: al añadir tu clave gratuita de TMDB, filtra disponibilidad real en tarifa plana (`watch_region=ES`, idioma `es-ES`) en tus plataformas activas.
 - **Motor local determinista**: ordena y diversifica los candidatos directamente en tu navegador según tus plataformas, duración disponible, energía, géneros preferidos, líneas rojas y matiz opcional del día, sin costes por petición.
 
@@ -21,11 +21,11 @@ Es una aplicación web progresiva (PWA) **100 % estática**, sin servidor propio
 
 | Área | Qué ofrece |
 | --- | --- |
-| **Selector «Cero Pensar»** | Elige **Tipo de contenido** (*Pelis*, *Series* o *Pelis + Series*), **Número de resultados** (*3*, *6*, *10* o *20*), **Tiempo disponible**, **Energía**, **Modo** y un matiz opcional para hoy. |
+| **Selector «Cero Pensar»** | Elige **Tipo de contenido** (*Pelis*, *Series* o *Pelis + Series*), **Número de resultados** (*3*, *6* por defecto, *10* o *20*), **Tiempo disponible**, **Energía**, **Modo**, matiz opcional y el interruptor **Recarga automática de resultados** (*ON/OFF*). |
 | **Barra fija de búsqueda y estado** | Siempre visible en la parte superior sin hacer *scroll* (en cualquier pestaña): muestra un aviso claro durante la búsqueda, el estado y hora de la última consulta y el botón para relanzar en cualquier momento. |
-| **Opciones jerárquicas (de 3 a 20)** | El motor local determinista destaca las tres primeras fichas (**Elección directa para hoy**, **Alternativa o joya menos obvia** y **Comodín**) y numera el resto cuando amplías a 6, 10 o 20 resultados. |
-| **Acciones rápidas con deshacer** | Cada tarjeta permite **Ver ahora** (pasa a *En curso*), **Ya vista** (pasa a *Ya vistas* para no volver a recomendarla, con **Deshacer**), **Para luego** (guarda en tu biblioteca) y **Descartar** (oculta el título con botón inmediato **Deshacer** y opción de restaurar después). |
-| **Lista «En curso» y biblioteca** | Añade series o películas a medias manualmente o buscándolas en TMDB, avanza capítulos con **+1 episodio**, márcalas como **Terminada** y gestiona *Guardadas para luego*, *Ya vistas* y *Descartadas* con restauración. |
+| **Opciones jerárquicas (de 3 a 20)** | El motor local determinista destaca las tres primeras fichas (**Elección directa para hoy**, **Alternativa o joya menos obvia** y **Comodín**) y numera el resto (6 por defecto, ampliable a 10 o 20). |
+| **Acciones rápidas con deshacer** | Cada tarjeta ofrece cuatro acciones con estilo unificado: **Ver ahora** (añade a *En curso* y abre la plataforma de *streaming* en una pestaña nueva), **Marcar como vista** (mueve a *Ya vistas* con **Deshacer**), **Para luego** (guarda en biblioteca) y **No me interesa** (oculta el título permanentemente con **Deshacer**). |
+| **Lista «En curso» y biblioteca** | Añade series o películas a medias manualmente o buscándolas en TMDB, avanza capítulos con **+1 episodio**, márcalas como **Terminada** y gestiona *Guardadas para luego*, *Ya vistas* y *No me interesa* con restauración. |
 | **Perfil de gustos en JSON** | Edita tus plataformas de España (Netflix, Amazon Prime Video, Filmin, SkyShowtime, HBO Max y YouTube para seguimiento manual), géneros, títulos de referencia, valores y líneas rojas. Permite **importar y exportar** tu archivo `perfil_gustos.json` en el navegador. |
 | **Modo oscuro por defecto e idioma ES/EN** | Arranca siempre en modo oscuro (con conmutador a modo claro) e incluye selector instantáneo de interfaz en **español** (por defecto) e **inglés**. |
 | **PWA instalable** | Manifiesto web (`public/manifest.webmanifest`) y Service Worker (`public/sw.js`) para instalarla en móvil o escritorio. |
@@ -34,7 +34,7 @@ Es una aplicación web progresiva (PWA) **100 % estática**, sin servidor propio
 
 ## 🔑 Configurar la clave gratuita de TMDB (opcional)
 
-Sin clave, **Cartelera** funciona en modo demostración con un catálogo local de ejemplo. Para consultar el catálogo real disponible en España en tus plataformas:
+Sin clave, **Cartelera** funciona sobre su catálogo base local integrado. Para consultar el catálogo real disponible en España en tus plataformas:
 
 1. Crea una cuenta gratuita en TMDB y abre [Configuración de API de TMDB](https://www.themoviedb.org/settings/api).
 2. Solicita una clave de uso personal y copia tu **API Read Access Token (v4)** o tu **API Key (v3)** (la app detecta automáticamente ambos formatos).

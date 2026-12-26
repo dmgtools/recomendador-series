@@ -49,6 +49,28 @@ export const PLATFORMS: Record<PlatformId, PlatformMeta> = {
 
 export const PLATFORM_LIST: PlatformMeta[] = Object.values(PLATFORMS);
 
+/**
+ * Construye la URL oficial de búsqueda en la plataforma de streaming seleccionada
+ * para abrir el título directamente en una pestaña nueva (o en la app móvil asociada).
+ */
+export function buildPlatformWatchUrl(platformId: PlatformId, title: string): string {
+  const query = encodeURIComponent(title.trim());
+  switch (platformId) {
+    case 'netflix':
+      return `https://www.netflix.com/search?q=${query}`;
+    case 'prime':
+      return `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${query}`;
+    case 'filmin':
+      return `https://www.filmin.es/buscar?q=${query}`;
+    case 'skyshowtime':
+      return `https://www.skyshowtime.com/es/search?q=${query}`;
+    case 'max':
+      return `https://play.max.com/search?q=${query}`;
+    case 'youtube':
+      return `https://www.youtube.com/results?search_query=${query}`;
+  }
+}
+
 export const TMDB_PROVIDER_TO_PLATFORM: Record<number, PlatformId> = {
   8: 'netflix',
   119: 'prime',

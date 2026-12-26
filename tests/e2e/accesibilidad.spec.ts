@@ -22,7 +22,7 @@ async function maybeCapture(page: Page, filename: string) {
 }
 
 test.describe('Cartelera — flujo funcional, filtros, idioma y accesibilidad WCAG 2.2 AA', () => {
-  test('dark por defecto, barra fija de búsqueda, modo claro/oscuro, inglés y todas las vistas', async ({
+  test('dark por defecto, 6 resultados, recarga automática ON/OFF, idioma y vistas', async ({
     page,
   }) => {
     // Incluso cuando el sistema prefiere modo claro, la web debe arrancar en modo oscuro
@@ -33,7 +33,8 @@ test.describe('Cartelera — flujo funcional, filtros, idioma y accesibilidad WC
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect(page.getByRole('heading', { name: 'Tu cartelera de hoy' })).toBeVisible();
-    await expect(page.getByRole('article')).toHaveCount(3);
+    await expect(page.getByRole('article')).toHaveCount(6);
+    await expect(page.locator('body')).not.toContainText(/modo demostración/i);
 
     // Barra superior de búsqueda rápida visible sin hacer scroll y mostrando el estado de la última búsqueda
     const searchRegion = page.getByRole('region', { name: 'Barra de búsqueda rápida y estado' });
@@ -41,44 +42,58 @@ test.describe('Cartelera — flujo funcional, filtros, idioma y accesibilidad WC
     await expect(searchRegion).toContainText('Última búsqueda');
     await expect(searchRegion.getByRole('button', { name: 'Relanzar búsqueda' })).toBeInViewport();
 
-    // 1. Modo oscuro con datos
+    // 1. Modo oscuro con datos (6 resultados por defecto)
     await assertNoAxeViolations(page, 'Hoy (oscuro)');
     await maybeCapture(page, '01-hoy-oscuro.png');
 
-    // 2. Cambiar a Pelis + 10 resultados y relanzar desde la barra fija superior
+    // 2. Con recarga automática ON (por defecto), cambiar Pelis y 10 recarga sin pulsar Buscar
+    const autoReloadSwitch = page.getByRole('switch', { name: 'Recarga automática de resultados' });
+    await expect(autoReloadSwitch).toHaveAttribute('aria-checked', 'true');
+
     await page.getByRole('button', { name: 'Pelis', exact: true }).click();
-    await page.getByRole('button', { name: '10', exact: true }).click();
-    await searchRegion.getByRole('button', { name: 'Relanzar búsqueda' }).click();
-    await expect(page.getByRole('article')).toHaveCount(10);
-    await expect(searchRegion).toContainText('10 resultados');
     await expect(searchRegion).toContainText('Pelis');
+    await page.getByRole('button', { name: '10', exact: true }).click();
+    await expect(page.getByRole('article')).toHaveCount(10);
 
     // Al hacer scroll abajo, el botón de relanzar búsqueda sigue visible en el viewport
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(searchRegion.getByRole('button', { name: 'Relanzar búsqueda' })).toBeInViewport();
     await page.evaluate(() => window.scrollTo(0, 0));
 
-    // Cambiar a Pelis + Series y 20 resultados
+    // Desactivar recarga automática y comprobar que cambiar filtros espera al botón
+    await autoReloadSwitch.click();
+    await expect(autoReloadSwitch).toHaveAttribute('aria-checked', 'false');
     await page.getByRole('button', { name: 'Pelis + Series', exact: true }).click();
     await page.getByRole('button', { name: '20', exact: true }).click();
+    await expect(page.getByRole('article')).toHaveCount(10);
     await searchRegion.getByRole('button', { name: 'Relanzar búsqueda' }).click();
     await expect(page.getByRole('article')).toHaveCount(20);
 
-    // Volver a 3 resultados para capturas ordenadas
-    await page.getByRole('button', { name: '3', exact: true }).click();
-    await searchRegion.getByRole('button', { name: 'Relanzar búsqueda' }).click();
-    await expect(page.getByRole('article')).toHaveCount(3);
+    // Reactivar recarga automática y volver a 6 resultados
+    await autoReloadSwitch.click();
+    await page.getByRole('button', { name: '6', exact: true }).click();
+    await expect(page.getByRole('article')).toHaveCount(6);
+    await page.evaluate(() => window.scrollTo(0, 0));
 
     // 3. Cambiar a inglés y comprobar traducción + accesibilidad WCAG 2.2 AA
-    await page.getByRole('group', { name: 'Idioma de la interfaz' }).getByRole('button', { name: 'en' }).click();
+    await page
+      .getByRole('group', { name: 'Idioma de la interfaz' })
+      .getByRole('button', { name: 'en' })
+      .click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByRole('heading', { name: 'Your lineup for tonight' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Quick search and status bar' })).toContainText('Last search');
+    await expect(page.locator('body')).not.toContainText(/demo mode/i);
+    await expect(page.getByRole('region', { name: 'Quick search and status bar' })).toContainText(
+      'Last search',
+    );
     await assertNoAxeViolations(page, 'Today (English dark)');
     await maybeCapture(page, '02b-hoy-ingles-oscuro.png');
 
     // Volver a español
-    await page.getByRole('group', { name: 'Interface language' }).getByRole('button', { name: 'es' }).click();
+    await page
+      .getByRole('group', { name: 'Interface language' })
+      .getByRole('button', { name: 'es' })
+      .click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
 
     // 4. Cambiar a modo claro y revisar contraste y layout
@@ -141,7 +156,7 @@ test.describe('Cartelera — flujo funcional, filtros, idioma y accesibilidad WC
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(page.getByRole('article')).toHaveCount(3);
+    await expect(page.getByRole('article')).toHaveCount(6);
     await expect(
       page.getByRole('region', { name: 'Barra de búsqueda rápida y estado' }).getByRole('button'),
     ).toBeInViewport();
@@ -166,26 +181,44 @@ test.describe('Cartelera — flujo funcional, filtros, idioma y accesibilidad WC
     await assertNoAxeViolations(page, 'Hoy con error (móvil oscuro)');
   });
 
-  test('acciones rápidas: descartar con deshacer y navegación por teclado', async ({ page }) => {
+  test('acciones rápidas: Ver ahora abre stream, Marcar como vista, No me interesa y teclado', async ({
+    page,
+  }) => {
     await page.goto('/');
-    await expect(page.getByRole('article')).toHaveCount(3);
+    await expect(page.getByRole('article')).toHaveCount(6);
 
     // Comprobar skip-link y foco por teclado
     await page.keyboard.press('Tab');
     const firstFocused = page.locator(':focus');
     await expect(firstFocused).toHaveText('Saltar al contenido principal');
 
-    // Descartar primera opción y comprobar botón Deshacer
+    // Ver ahora abre la plataforma en pestaña nueva y añade a En curso
+    let openedExternalUrl = '';
+    await page.context().route(/^https:\/\//, async (route) => {
+      openedExternalUrl = route.request().url();
+      await route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>OK</body></html>' });
+    });
+
+    const [popup] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.getByRole('button', { name: 'Ver ahora' }).first().click(),
+    ]);
+    await popup.waitForLoadState('domcontentloaded');
+    expect(openedExternalUrl).toMatch(/^https:\/\/www\.(netflix|primevideo|filmin|skyshowtime|youtube)\.|^https:\/\/play\.max\.com\//);
+    await popup.close();
+    await expect(page.getByRole('button', { name: /^En curso/ })).toContainText('1');
+
+    // No me interesa y comprobar botón Deshacer
     const firstTitle = await page.locator('article h2').first().innerText();
-    await page.getByRole('button', { name: 'Descartar' }).first().click();
+    await page.getByRole('button', { name: 'No me interesa' }).first().click();
     await expect(page.getByRole('button', { name: 'Deshacer' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Deshacer' }).click();
     await expect(page.locator('article h2').first()).toContainText(firstTitle.split('(')[0].trim());
 
-    // Marcar primera opción como Ya vista, comprobar Deshacer y sección Ya vistas en En curso
+    // Marcar como vista, comprobar Deshacer y sección Ya vistas en En curso
     const watchedTitle = firstTitle.split('(')[0].trim();
-    await page.getByRole('button', { name: 'Ya vista' }).first().click();
+    await page.getByRole('button', { name: 'Marcar como vista' }).first().click();
     await expect(page.getByRole('button', { name: 'Deshacer' })).toBeVisible();
     await expect(page.locator('article h2').first()).not.toContainText(watchedTitle);
 

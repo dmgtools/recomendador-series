@@ -17,15 +17,18 @@ import { RecommendationCard } from './components/RecommendationCard';
 import { SearchStatusBar } from './components/SearchStatusBar';
 import { SelectorPanel } from './components/SelectorPanel';
 import { SettingsView } from './components/SettingsView';
+import { PLATFORMS, buildPlatformWatchUrl } from './data/platforms';
 import { TRANSLATIONS } from './i18n/translations';
 import { getRecommendations } from './services/recommender';
 import {
   clearApiKeys,
+  loadAutoReload,
   loadLanguage,
   loadLibrary,
   loadProfile,
   loadSettings,
   loadTheme,
+  saveAutoReload,
   saveLanguage,
   saveLibrary,
   saveProfile,
@@ -55,7 +58,7 @@ interface ToastState {
 
 const INITIAL_PREFS: SelectionPreferences = {
   mediaFilter: 'all',
-  resultCount: 3,
+  resultCount: 6,
   timeBudget: 'medium',
   energy: 'hooked',
   mode: 'new',
@@ -72,6 +75,7 @@ function formatTimeStamp(lang: Language): string {
 export default function App() {
   const [theme, setTheme] = useState<ThemePreference>(() => loadTheme());
   const [lang, setLang] = useState<Language>(() => loadLanguage());
+  const [autoReload, setAutoReload] = useState<boolean>(() => loadAutoReload());
   const [activeTab, setActiveTab] = useState<ActiveTab>('today');
   const [profile, setProfile] = useState<TasteProfile>(() => loadProfile());
   const [settings, setSettings] = useState<ApiSettings>(() => loadSettings());
@@ -90,6 +94,7 @@ export default function App() {
   });
 
   const requestSeqRef = useRef(0);
+  const moodDebounceRef = useRef<number | null>(null);
   const t = TRANSLATIONS[lang];
 
   useEffect(() => {
@@ -189,6 +194,47 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (moodDebounceRef.current !== null) {
+        window.clearTimeout(moodDebounceRef.current);
+      }
+    };
+  }, []);
+
+  function handlePrefsChange(next: SelectionPreferences) {
+    const onlyMoodChanged =
+      next.moodNote !== prefs.moodNote &&
+      next.mediaFilter === prefs.mediaFilter &&
+      next.resultCount === prefs.resultCount &&
+      next.timeBudget === prefs.timeBudget &&
+      next.energy === prefs.energy &&
+      next.mode === prefs.mode;
+
+    setPrefs(next);
+
+    if (!autoReload) return;
+
+    if (moodDebounceRef.current !== null) {
+      window.clearTimeout(moodDebounceRef.current);
+      moodDebounceRef.current = null;
+    }
+
+    if (onlyMoodChanged) {
+      moodDebounceRef.current = window.setTimeout(() => {
+        moodDebounceRef.current = null;
+        void runSelection(profile, settings, library, next, lang);
+      }, 450);
+    } else {
+      void runSelection(profile, settings, library, next, lang);
+    }
+  }
+
+  function handleToggleAutoReload(enabled: boolean) {
+    setAutoReload(enabled);
+    saveAutoReload(enabled);
+  }
+
   function handleLanguageChange(nextLang: Language) {
     if (nextLang === lang) return;
     setLang(nextLang);
@@ -196,6 +242,10 @@ export default function App() {
   }
 
   function handleLaunchSearchFromBar() {
+    if (moodDebounceRef.current !== null) {
+      window.clearTimeout(moodDebounceRef.current);
+      moodDebounceRef.current = null;
+    }
     if (activeTab !== 'today') {
       setActiveTab('today');
     }
@@ -212,13 +262,18 @@ export default function App() {
   }
 
   function handleWatchNow(item: CatalogItem) {
+    const primaryPlatform = item.platforms[0] ?? 'netflix';
+    const platformName = PLATFORMS[primaryPlatform]?.shortName ?? primaryPlatform;
+    const watchUrl = buildPlatformWatchUrl(primaryPlatform, item.title);
+    window.open(watchUrl, '_blank', 'noopener,noreferrer');
+
     const newWatch: WatchItem = {
       id: item.id,
       tmdbId: item.tmdbId,
       mediaType: item.mediaType,
       title: item.title,
       year: item.year,
-      platform: item.platforms[0] ?? 'netflix',
+      platform: primaryPlatform,
       progressLabel:
         item.progressLabel ??
         (item.mediaType === 'tv' ? t.library.defaultProgressTv : t.library.startedMovie),
@@ -234,7 +289,7 @@ export default function App() {
       savedForLater: prev.savedForLater.filter((s) => s.id !== item.id),
     }));
 
-    setToast({ message: t.toast.addedWatching(item.title) });
+    setToast({ message: t.toast.openedAndWatching(item.title, platformName) });
   }
 
   function handleSaveLater(item: CatalogItem) {
@@ -530,8 +585,16 @@ export default function App() {
                 prefs={prefs}
                 loading={loading}
                 hasResults={Boolean(result && result.recommendations.length > 0)}
-                onChange={setPrefs}
-                onSubmit={() => void runSelection(profile, settings, library, prefs, lang)}
+                autoReload={autoReload}
+                onChange={handlePrefsChange}
+                onToggleAutoReload={handleToggleAutoReload}
+                onSubmit={() => {
+                  if (moodDebounceRef.current !== null) {
+                    window.clearTimeout(moodDebounceRef.current);
+                    moodDebounceRef.current = null;
+                  }
+                  void runSelection(profile, settings, library, prefs, lang);
+                }}
               />
             </aside>
 

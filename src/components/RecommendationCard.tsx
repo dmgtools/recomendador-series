@@ -1,4 +1,4 @@
-import { Bookmark, Check, CheckCircle2, Play, Star, X } from 'lucide-react';
+import { Bookmark, BookmarkCheck, ExternalLink, Eye, Play, Star, ThumbsDown } from 'lucide-react';
 import { PLATFORMS } from '../data/platforms';
 import { TRANSLATIONS } from '../i18n/translations';
 import type { CatalogItem, Language, Recommendation } from '../types';
@@ -28,11 +28,17 @@ export function RecommendationCard({
   const isPrimary = slot === 'primary';
   const isExtra = slot === 'extra';
 
+  const primaryPlatformId = item.platforms[0] ?? 'netflix';
+  const primaryPlatformName = PLATFORMS[primaryPlatformId]?.shortName ?? primaryPlatformId;
+
   const slotBadgeClasses = isPrimary
     ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
     : isExtra
       ? 'border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]'
       : 'bg-[var(--teal-bg)] text-[var(--teal)]';
+
+  const baseActionBtn =
+    'inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs sm:text-sm font-medium cursor-pointer transition-colors';
 
   return (
     <article
@@ -113,40 +119,44 @@ export function RecommendationCard({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-1">
             <button
               type="button"
               onClick={() => onWatchNow(item)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] px-3.5 py-2 text-sm font-semibold cursor-pointer transition-colors"
+              title={t.watchNowTitle(primaryPlatformName)}
+              className={`${baseActionBtn} border-[var(--accent)]/80 bg-[var(--surface-2)] hover:border-[var(--accent)] hover:bg-[var(--accent)]/15 text-[var(--text)] font-semibold`}
             >
-              <Play className="h-4 w-4" aria-hidden="true" />
-              {t.watchNow}
+              <Play className="h-4 w-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
+              <span>{t.watchNow}</span>
+              <ExternalLink className="h-3.5 w-3.5 text-[var(--muted)] shrink-0" aria-hidden="true" />
             </button>
 
             <button
               type="button"
               onClick={() => onMarkWatched(item)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--teal)] text-[var(--text)] px-3 py-2 text-sm font-medium cursor-pointer transition-colors"
+              title={t.markWatchedTitle}
+              className={`${baseActionBtn} border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--accent)] text-[var(--text)]`}
             >
-              <CheckCircle2 className="h-4 w-4 text-[var(--teal)]" aria-hidden="true" />
-              {t.markWatched}
+              <Eye className="h-4 w-4 text-[var(--muted)] shrink-0" aria-hidden="true" />
+              <span>{t.markWatched}</span>
             </button>
 
             <button
               type="button"
               onClick={() => onSaveLater(item)}
               disabled={isSaved}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--accent)] text-[var(--text)] disabled:opacity-65 px-3 py-2 text-sm font-medium cursor-pointer disabled:cursor-default transition-colors"
+              title={t.saveLaterTitle}
+              className={`${baseActionBtn} border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--accent)] text-[var(--text)] disabled:opacity-65 disabled:cursor-default`}
             >
               {isSaved ? (
                 <>
-                  <Check className="h-4 w-4 text-[var(--teal)]" aria-hidden="true" />
-                  {t.saved}
+                  <BookmarkCheck className="h-4 w-4 text-[var(--teal)] shrink-0" aria-hidden="true" />
+                  <span>{t.saved}</span>
                 </>
               ) : (
                 <>
-                  <Bookmark className="h-4 w-4" aria-hidden="true" />
-                  {t.saveLater}
+                  <Bookmark className="h-4 w-4 text-[var(--muted)] shrink-0" aria-hidden="true" />
+                  <span>{t.saveLater}</span>
                 </>
               )}
             </button>
@@ -154,10 +164,11 @@ export function RecommendationCard({
             <button
               type="button"
               onClick={() => onDismiss(item)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-transparent hover:border-[var(--danger)]/50 hover:bg-[var(--danger-bg)] text-[var(--muted)] hover:text-[var(--danger)] px-3 py-2 text-sm font-medium cursor-pointer transition-colors"
+              title={t.dismissTitle}
+              className={`${baseActionBtn} border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--danger)] hover:bg-[var(--danger-bg)] text-[var(--text)] hover:text-[var(--danger)]`}
             >
-              <X className="h-4 w-4" aria-hidden="true" />
-              {t.dismiss}
+              <ThumbsDown className="h-4 w-4 text-[var(--muted)] shrink-0" aria-hidden="true" />
+              <span>{t.dismiss}</span>
             </button>
           </div>
         </div>
